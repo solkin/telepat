@@ -112,16 +112,13 @@ jobs:
 
       - name: Prepare release assets & SHA256SUMS.txt
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
           mkdir -p dist
           cp android/app/build/outputs/apk/release/app-release.apk dist/telepat.apk
-          cp android/app/build/outputs/apk/release/app-release.apk "dist/telepat-${VERSION}.apk"
           (
             cd dist
-            sha256sum telepat.apk "telepat-${VERSION}.apk" > SHA256SUMS.txt
+            sha256sum telepat.apk > SHA256SUMS.txt
           )
           cat dist/SHA256SUMS.txt
-          echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Clean up keystore
         if: always()
@@ -132,7 +129,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
-            echo "### SHA-256 Checksums"
+            echo "### SHA-256 Checksum"
             echo ""
             echo '```'
             cat dist/SHA256SUMS.txt
@@ -140,7 +137,6 @@ jobs:
           } > dist/notes.md
           gh release create "${GITHUB_REF_NAME}" \
             dist/telepat.apk \
-            "dist/telepat-${RELEASE_VERSION}.apk" \
             dist/SHA256SUMS.txt \
             --title "Telepat ${GITHUB_REF_NAME}" \
             --notes-file dist/notes.md \

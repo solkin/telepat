@@ -1,55 +1,56 @@
 # Telepat Coordinator
 
-Zero-Trust Control Plane сервер для **Telepat** ([RFC-0001](../RFC-0001-telepat.md)).
+Zero-Trust Control Plane server for **Telepat** ([RFC-0001](../RFC-0001-telepat.md)).
 
-- **WSS Signaling (`/v1/ws`):** Ed25519 challenge-response, подписанные `PresenceDescriptor` (включая opt-in `public_exit`), приватные подписки `watch_peers`, публичный каталог `watch_public`, слепая маршрутизация E2E-шифрованных `signal_sealed` и offline mailbox (`store_if_offline` → `signal_queued`, TTL до 7 дней в `/data/store.json` для взаимного добавления друзей).
-- **Dual-Port / Dual-IP UDP STUN (`0x1B 0x54`):** RFC 9443-совместимый `BIND_REQ`/`BIND_RESP` с rate limiting и нулевой амплификацией.
-- **INV-1 (Zero Server Relay):** сервер не принимает и не пересылает ни одного байта пользовательского трафика (Data Plane).
+- **WSS Signaling (`/v1/ws`):** Ed25519 challenge-response, signed `PresenceDescriptor` (including opt-in `public_exit`), private `watch_peers` subscriptions, public `watch_public` catalog, blind routing of E2E-encrypted `signal_sealed` envelopes, and an offline encrypted mailbox (`store_if_offline` → `signal_queued`, TTL up to 7 days in `/data/store.json` for mutual friend pairing).
+- **Dual-Port / Dual-IP UDP STUN (`0x1B 0x54`):** RFC 9443-compatible `BIND_REQ`/`BIND_RESP` with rate limiting and zero amplification.
+- **INV-1 (Zero Server Relay):** Never accepts or forwards a single byte of user Data Plane traffic.
 
-## Быстрый запуск в Docker
+## Quick Start with Docker
 
 ```bash
 cp .env.example .env
-# Укажи свой домен в TELEPAT_DOMAIN
+# Edit .env and set TELEPAT_DOMAIN to your public domain
 docker compose up -d --build
 ```
 
-По умолчанию HTTP/WSS привязан к `127.0.0.1:8080` (для терминации TLS через Caddy/nginx), а UDP STUN (`3478/udp`, `3479/udp`) открыты напрямую.
+By default, HTTP/WSS binds to `127.0.0.1:8080` (for TLS termination via Caddy/nginx, since release Android builds require `wss://`), while Dual-Port UDP STUN (`3478/udp`, `3479/udp`) is exposed directly.
 
-Пример для **Caddy**:
+Example **Caddy** config:
 ```caddyfile
 coord.example.com {
     reverse_proxy 127.0.0.1:8080
 }
 ```
-Если используешь reverse proxy, укажи его IP/подсеть в `TELEPAT_TRUSTED_PROXIES` для корректного GeoIP.
 
-Дополнительные режимы доступа:
-- `TELEPAT_OPEN_REGISTRATION=true` — разрешает подключение любых валидных Ed25519-пиров без одноразового инвайта (по умолчанию `false`, строгий allowlist; отозванные пиры отклоняются всегда).
-- `TELEPAT_ALLOW_PUBLIC_EXITS=false` — отключает каталог открытых точек `watch_public` для закрытого семейного сервера (по умолчанию `true`).
+When running behind a reverse proxy, set `TELEPAT_TRUSTED_PROXIES` to your proxy IP/CIDR so GeoIP lookups see the client's real IP.
 
-## Управление доступом (Allowlist & Invites)
+Optional access modes:
+- `TELEPAT_OPEN_REGISTRATION=true` — admits any valid Ed25519 peer without a one-time invite token (default: `false`, strict allowlist; revoked peers are always rejected).
+- `TELEPAT_ALLOW_PUBLIC_EXITS=false` — disables the `watch_public` catalog for a private family/friends coordinator (default: `true`).
 
-Команды работают поверх локального Unix-сокета (`/data/admin.sock`, `0600`) — без экспозиции админки в сеть, с мгновенным применением:
+## Access Management (Allowlist & Invites)
+
+Admin commands talk over a local Unix socket (`/data/admin.sock`, `0600`) with zero network exposure and immediate effect:
 
 ```bash
-# Выдать одноразовый инвайт-токен (действует до 24ч, сгорает при первом подключении)
+# Issue a one-time invite token (valid up to 24h, burned on first auth)
 docker compose exec coordinator /telepat-coord invite create --label "Max" --ttl 24h
 
-# Или добавить Ed25519 публичный ключ напрямую
+# Or allowlist an Ed25519 public key directly
 docker compose exec coordinator /telepat-coord peer add --ik "<base64url_32B>" --label "Max"
 
-# Список пиров
+# List registered peers
 docker compose exec coordinator /telepat-coord peer list
 
-# Статистика качества, скорости, трафика и 12 бакетов диаграммы по пирам
+# Inspect peer quality, throughput, traffic, and 12-bucket chart
 docker compose exec coordinator /telepat-coord peer stats [peer_id]
 
-# Отозвать пира (мгновенно разрывает его активную WSS-сессию)
+# Revoke a peer (immediately disconnects active WSS session)
 docker compose exec coordinator /telepat-coord peer revoke <peer_id_64_hex>
 ```
 
-## Разработка и тесты
+## Development & Tests
 
 ```bash
 go test -race -v ./...

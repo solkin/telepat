@@ -11,8 +11,8 @@ android {
         applicationId = "app.telepat"
         minSdk = 30
         targetSdk = 35
-        versionCode = 34
-        versionName = "0.1.34"
+        versionCode = 37
+        versionName = "0.1.37"
     }
 
     val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")

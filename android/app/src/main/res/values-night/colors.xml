@@ -47,4 +47,5 @@
     <color name="heatmap_l3">#22C55E</color>
     <color name="heatmap_l4">#4ADE80</color>
     <color name="ic_launcher_bg">#00497D</color>
+    <color name="ic_launcher_globe">#86ACD0</color>
 </resources>

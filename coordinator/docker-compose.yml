@@ -1,0 +1,36 @@
+services:
+  coordinator:
+    build: .
+    container_name: telepat-coordinator
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TELEPAT_DOMAIN: ${TELEPAT_DOMAIN:-coord.telepat.local}
+      TELEPAT_LISTEN_ADDR: ${TELEPAT_LISTEN_ADDR:-:8080}
+      TELEPAT_STUN_ADDRS: ${TELEPAT_STUN_ADDRS:-:3478,:3479}
+      TELEPAT_DATA_DIR: /data
+      TELEPAT_GEOIP_DB: ${TELEPAT_GEOIP_DB:-}
+      TELEPAT_TRUSTED_PROXIES: ${TELEPAT_TRUSTED_PROXIES:-}
+      TELEPAT_OPEN_REGISTRATION: ${TELEPAT_OPEN_REGISTRATION:-false}
+      TELEPAT_ALLOW_PUBLIC_EXITS: ${TELEPAT_ALLOW_PUBLIC_EXITS:-true}
+      TELEPAT_LOG_LEVEL: ${TELEPAT_LOG_LEVEL:-info}
+    ports:
+      # Put WSS (8080/tcp) behind Caddy/nginx TLS or bind 127.0.0.1:8080:8080
+      - "${TELEPAT_HTTP_BIND:-127.0.0.1:8080}:8080/tcp"
+      # Dual-Port UDP STUN MUST be exposed directly (not behind HTTP proxy)
+      - "3478:3478/udp"
+      - "3479:3479/udp"
+    volumes:
+      - telepat_data:/data
+      # Optional: mount GeoLite2-Country.mmdb as read-only and set TELEPAT_GEOIP_DB=/geoip/GeoLite2-Country.mmdb
+      # - ./GeoLite2-Country.mmdb:/geoip/GeoLite2-Country.mmdb:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  telepat_data:

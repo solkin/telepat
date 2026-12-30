@@ -1,0 +1,5 @@
+-keep class org.bouncycastle.jcajce.provider.** { *; }
+-keep class app.telepat.core.** { *; }
+-keep class go.** { *; }
+-dontwarn org.bouncycastle.**
+-dontwarn javax.naming.**

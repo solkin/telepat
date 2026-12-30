@@ -1,0 +1,2335 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telepat RFC-0001 — Zero-Trust P2P Mobile Exit-Node VPN</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --bg-elev: #121722;
+    --bg-card: #161c2a;
+    --bg-code: #0e131d;
+    --border: #253047;
+    --border-strong: #344463;
+    --text: #e6ecf5;
+    --text-muted: #93a3bd;
+    --text-dim: #667794;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.14);
+    --green: #34d399;
+    --green-soft: rgba(52, 211, 153, 0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --purple: #a78bfa;
+    --purple-soft: rgba(167, 139, 250, 0.14);
+    --rose: #fb7185;
+    --rose-soft: rgba(251, 113, 133, 0.14);
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    --radius: 14px;
+    --radius-sm: 8px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  [data-theme="light"] {
+    --bg: #f6f8fc;
+    --bg-elev: #ffffff;
+    --bg-card: #ffffff;
+    --bg-code: #f1f5fb;
+    --border: #dce4f0;
+    --border-strong: #c0cde0;
+    --text: #111827;
+    --text-muted: #4b5563;
+    --text-dim: #6b7280;
+    --accent: #0284c7;
+    --accent-soft: rgba(2, 132, 199, 0.10);
+    --green: #059669;
+    --green-soft: rgba(5, 150, 105, 0.10);
+    --amber: #d97706;
+    --amber-soft: rgba(217, 119, 6, 0.10);
+    --purple: #7c3aed;
+    --purple-soft: rgba(124, 58, 237, 0.10);
+    --rose: #e11d48;
+    --rose-soft: rgba(225, 29, 72, 0.10);
+    --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  /* Header */
+  header.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    height: 60px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .brand-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    letter-spacing: 0.02em;
+    font-family: var(--font-mono);
+  }
+
+  nav.nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  nav.nav::-webkit-scrollbar { display: none; }
+
+  nav.nav a {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 6px 10px;
+    border-radius: 8px;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+  }
+  nav.nav a:hover {
+    background: var(--bg-card);
+    color: var(--text);
+  }
+
+  .theme-btn {
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .theme-btn:hover { border-color: var(--border-strong); }
+
+  /* Hero */
+  .hero {
+    padding: 38px 0 28px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 28px;
+    align-items: center;
+  }
+  .hero-grid > *, .sim-body > *, .android-wrap > *, .proto-grid > *, .two-col > *, .stack-grid > *, .roadmap > *, .inv-grid > * {
+    min-width: 0;
+  }
+
+  .hero h1 {
+    font-size: clamp(26px, 3.5vw, 38px);
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    margin-bottom: 12px;
+  }
+
+  .hero h1 span {
+    background: linear-gradient(120deg, var(--accent), var(--purple));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .hero p.lead {
+    color: var(--text-muted);
+    font-size: 15px;
+    max-width: 620px;
+    margin-bottom: 18px;
+  }
+
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+  }
+  .pill .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+
+  .hero-summary {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .stat {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .stat-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+    font-family: var(--font-mono);
+  }
+  .stat-val {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .stat-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* Invariants strip */
+  .inv-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-top: 22px;
+  }
+  .inv-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 12px;
+  }
+  .inv-id {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .inv-card h3 {
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+  .inv-card p {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.45;
+  }
+
+  /* Sections */
+  section {
+    padding: 38px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  section:last-of-type { border-bottom: none; }
+
+  .sec-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .sec-kicker {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin-bottom: 4px;
+    font-family: var(--font-mono);
+  }
+
+  .sec-head h2 {
+    font-size: 23px;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  .sec-desc {
+    color: var(--text-muted);
+    font-size: 14px;
+    max-width: 560px;
+  }
+
+  /* Cards & controls */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    color: var(--text-muted);
+    padding: 7px 12px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab-btn:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+  .tab-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* Simulator */
+  .sim-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .sim-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--border-strong); }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #06131f;
+    font-weight: 600;
+  }
+  .btn.primary:hover { filter: brightness(1.08); }
+
+  .sim-body {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    min-height: 450px;
+  }
+
+  .sim-stage {
+    position: relative;
+    padding: 14px;
+    background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 65%), var(--bg-code);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .sim-stage svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    user-select: none;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend-line {
+    width: 18px;
+    height: 3px;
+    border-radius: 2px;
+  }
+
+  .sim-panel {
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .step-banner {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .step-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+  .step-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .step-text {
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+
+  .step-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    max-height: 300px;
+  }
+
+  .step-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    text-align: left;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    width: 100%;
+    font-family: inherit;
+    font-size: 13px;
+  }
+  .step-item:hover {
+    background: var(--bg-code);
+    color: var(--text);
+  }
+  .step-item.active {
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--text);
+  }
+  .step-item.done .step-num {
+    background: var(--green-soft);
+    color: var(--green);
+    border-color: color-mix(in srgb, var(--green) 45%, transparent);
+  }
+  .step-item.active .step-num {
+    background: var(--accent);
+    color: #06131f;
+    border-color: var(--accent);
+  }
+  .step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .step-item-title { font-weight: 600; display: block; line-height: 1.3; }
+  .step-item-proto { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+
+  /* Android Internals */
+  .android-wrap {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .phone-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+  }
+
+  .phone-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+
+  .circuit-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .circuit {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    background: var(--bg-code);
+    transition: opacity 0.2s, border-color 0.2s;
+  }
+  .circuit.dim {
+    opacity: 0.32;
+    filter: grayscale(0.6);
+  }
+  .circuit.highlight-out { border-color: var(--accent); }
+  .circuit.highlight-exit { border-color: var(--green); }
+
+  .circuit-title {
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .tag {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .tag-blue { background: var(--accent-soft); color: var(--accent); }
+  .tag-green { background: var(--green-soft); color: var(--green); }
+  .tag-amber { background: var(--amber-soft); color: var(--amber); }
+  .tag-purple { background: var(--purple-soft); color: var(--purple); }
+  .tag-rose { background: var(--rose-soft); color: var(--rose); }
+
+  .flow-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .flow-node {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+  }
+  .flow-node strong { display: block; font-size: 13px; }
+  .flow-node span { color: var(--text-muted); font-size: 12px; }
+
+  .flow-arrow {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  .callout {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--green) 40%, transparent);
+    background: var(--green-soft);
+    font-size: 13px;
+  }
+  .callout strong { color: var(--green); }
+
+  .callout-rose {
+    border-color: color-mix(in srgb, var(--rose) 40%, transparent);
+    background: var(--rose-soft);
+  }
+  .callout-rose strong { color: var(--rose); }
+
+  .pipeline-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .layer-row {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 12px;
+    align-items: start;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed var(--border);
+  }
+  .layer-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .layer-badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 6px;
+    text-align: center;
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    color: var(--accent);
+  }
+  .layer-body h4 { font-size: 14px; margin-bottom: 2px; }
+  .layer-body p { font-size: 13px; color: var(--text-muted); }
+
+  /* Protocol specs */
+  .proto-panel {
+    display: none;
+    padding: 18px;
+  }
+  .proto-panel.active { display: block; }
+
+  .proto-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  pre.code {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .c-dim { color: var(--text-dim); }
+  .c-key { color: var(--accent); }
+  .c-str { color: var(--green); }
+  .c-num { color: var(--amber); }
+  .c-kw { color: var(--purple); }
+
+  .packet-diagram {
+    display: flex;
+    flex-wrap: wrap;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    overflow: hidden;
+    margin: 8px 0 14px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .pkt-field {
+    padding: 8px 10px;
+    border-right: 1px solid var(--border);
+    background: var(--bg-code);
+    flex: 1 1 auto;
+    min-width: 78px;
+  }
+  .pkt-field:last-child { border-right: none; }
+  .pkt-field b { display: block; color: var(--accent); font-size: 12px; }
+  .pkt-field small { color: var(--text-dim); font-size: 11px; }
+
+  /* NAT Matrix & Lifecycle */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 20px;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table.matrix {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.matrix th, table.matrix td {
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  table.matrix th {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-weight: 600;
+    background: var(--bg-code);
+  }
+  table.matrix tr:last-child td { border-bottom: none; }
+
+  .checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .check-item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .check-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .check-item strong { display: block; font-size: 13.5px; margin-bottom: 2px; }
+  .check-item span { color: var(--text-muted); }
+
+  /* Stack, Timers & Roadmap */
+  .stack-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .stack-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .stack-card h3 {
+    font-size: 15.5px;
+    margin: 8px 0 6px;
+  }
+  .stack-card p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+  .stack-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12.5px;
+    color: var(--text);
+  }
+  .stack-list li::before {
+    content: "→ ";
+    color: var(--accent);
+    font-family: var(--font-mono);
+  }
+
+  .timers-bar {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .timer-chip {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .timer-chip b {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--accent);
+  }
+  .timer-chip span {
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  .roadmap {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .phase {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .phase-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .phase h4 { font-size: 14.5px; margin-bottom: 6px; }
+  .phase p { font-size: 12.5px; color: var(--text-muted); }
+  .phase .done-crit {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    font-size: 11.5px;
+    color: var(--green);
+  }
+
+  footer {
+    padding: 24px 0 40px;
+    color: var(--text-dim);
+    font-size: 12.5px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  code.inline {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    color: var(--accent);
+  }
+
+  /* Responsive */
+  @media (max-width: 980px) {
+    .hero-grid, .sim-body, .android-wrap, .proto-grid, .two-col {
+      grid-template-columns: 1fr;
+    }
+    .inv-grid { grid-template-columns: repeat(2, 1fr); }
+    .timers-bar { grid-template-columns: repeat(3, 1fr); }
+    .sim-stage { border-right: none; border-bottom: 1px solid var(--border); }
+    .stack-grid { grid-template-columns: 1fr; }
+    .roadmap { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 600px) {
+    .circuit-grid, .roadmap, .hero-summary, .inv-grid { grid-template-columns: 1fr; }
+    .timers-bar { grid-template-columns: repeat(2, 1fr); }
+    nav.nav { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="#top">
+      <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <rect x="2" y="5" width="9" height="18" rx="2.5" stroke="currentColor" stroke-width="2"/>
+        <rect x="17" y="5" width="9" height="18" rx="2.5" stroke="currentColor" stroke-width="2"/>
+        <path d="M9.5 11C12.5 8 15.5 8 18.5 11" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M18.5 17C15.5 20 12.5 20 9.5 17" stroke="var(--green)" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="14" cy="14" r="2.2" fill="var(--purple)"/>
+      </svg>
+      <span>Telepat</span>
+      <span class="brand-badge">RFC-0001</span>
+    </a>
+    <nav class="nav">
+      <a href="#simulator">Топология и Failover</a>
+      <a href="#android">Android Dual-Mode</a>
+      <a href="#protocol">Протокол RFC</a>
+      <a href="#nat-lifecycle">NAT без Relay</a>
+      <a href="#roadmap">Стек и Conformance</a>
+    </nav>
+    <button class="theme-btn" id="themeToggle" type="button" title="Переключить тему">
+      <span id="themeIcon">☀️</span>
+      <span id="themeLabel">Светлая</span>
+    </button>
+  </div>
+</header>
+
+<main class="container" id="top">
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-grid">
+      <div>
+        <h1>Zero-Trust P2P VPN <span>без серверного релея</span></h1>
+        <p class="lead">
+          Визуализация спецификации <code class="inline">RFC-0001-telepat.md</code>. Координатор обслуживает <strong>только</strong> плоскость управления (WSS + Dual-Port STUN) и ни при каких условиях не гоняет трафик клиентов. Пиры соединяются напрямую по QUIC mTLS 1.3 и бесшовно переключаются на предпрогретый резерв при отказе exit-ноды.
+        </p>
+        <div class="pill-row">
+          <span class="pill"><span class="dot" style="background:var(--rose)"></span>Zero Server Relay (0B Data Plane)</span>
+          <span class="pill"><span class="dot" style="background:var(--purple)"></span>Двусторонний Zero-Trust</span>
+          <span class="pill"><span class="dot" style="background:var(--accent)"></span>Primary + Hot Standby (&lt; 50 мс)</span>
+          <span class="pill"><span class="dot" style="background:var(--green)"></span>Dual-Mode Android без Root</span>
+        </div>
+      </div>
+      <div class="hero-summary">
+        <div class="stat">
+          <div class="stat-label">INV-1 • Координатор</div>
+          <div class="stat-val">Control Plane ONLY</div>
+          <div class="stat-sub">WSS + Dual-STUN, Relay запрещён</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">INV-2 / 3 • Криптография</div>
+          <div class="stat-val">Ed25519 + X25519 + mTLS</div>
+          <div class="stat-sub">E2E сигналинг + Anti-SSRF на Exit</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">INV-4 • Бесшовность</div>
+          <div class="stat-val">DRAIN + Fast DPD + RST</div>
+          <div class="stat-sub">tun0 не падает, fail-closed kill switch</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">INV-5 • Dual-Mode</div>
+          <div class="stat-val">disallowedApplication</div>
+          <div class="stat-sub">Взаимный выход A ↔ B без петли</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="inv-grid">
+      <div class="inv-card">
+        <div class="inv-id">INV-1 • ZERO RELAY</div>
+        <h3>Сервер не гоняет трафик</h3>
+        <p>Никакого TURN/DERP на VPS. При несовместимом NAT клиент сразу переходит к другому пиру пула.</p>
+      </div>
+      <div class="inv-card">
+        <div class="inv-id">INV-2 • ZERO-TRUST VPS</div>
+        <h3>Координатору не доверяют</h3>
+        <p>Сигналинг зашифрован E2E, присутствие (включая <code class="inline">public_exit</code>) подписано <code class="inline">IK_priv</code>, <code class="inline">PEER_OFFLINE</code> проверяется локально.</p>
+      </div>
+      <div class="inv-card">
+        <div class="inv-id">INV-3 • ZERO-TRUST PEER</div>
+        <h3>Изоляция границ пиров</h3>
+        <p>mTLS по Trust Store или эфемерному <code class="inline">PublicAdmission</code>, post-DNS Anti-SSRF (защита LAN), квоты и zero-logging.</p>
+      </div>
+      <div class="inv-card">
+        <div class="inv-id">INV-4 • PERSISTENT TUN</div>
+        <h3>Бесшовный Failover</h3>
+        <p>Пул <code class="inline">Primary + Standby</code>: плановый <code class="inline">DRAIN</code> без обрывов или мгновенный swap + <code class="inline">TCP RST</code> при краше.</p>
+      </div>
+      <div class="inv-card">
+        <div class="inv-id">INV-5 / 6 • DUAL &amp; SCOPE</div>
+        <h3>Dual-Mode &amp; No Downgrade</h3>
+        <p>Взаимный Dual-Mode без петель и запрет тихого failover с друга на публичную точку (<code class="inline">INV-6</code>).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 1: INTERACTIVE SIMULATOR -->
+  <section id="simulator">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">01 / Интерактивная схема RFC-0001</div>
+        <h2>Zero-Trust установка связи, Failover и Dual-Mode</h2>
+      </div>
+      <p class="sec-desc">Четыре сценария по спецификации: прямой P2P без серверного релея, бесшовный failover на Hot Standby, взаимный Dual-Mode и обход несовместимого Symmetric NAT.</p>
+    </div>
+
+    <div class="card">
+      <div class="sim-toolbar">
+        <div class="tabs" id="scenarioTabs">
+          <button class="tab-btn active" data-scenario="p2p" type="button">1. Zero-Trust P2P (Direct)</button>
+          <button class="tab-btn" data-scenario="failover" type="button">2. Бесшовный Failover (Primary → Standby)</button>
+          <button class="tab-btn" data-scenario="dual" type="button">3. Dual-Mode (Взаимный A ↔ B)</button>
+          <button class="tab-btn" data-scenario="natroam" type="button">4. Symmetric NAT &amp; Wi-Fi → LTE</button>
+        </div>
+        <div class="sim-controls">
+          <button class="btn" id="prevStepBtn" type="button">← Назад</button>
+          <button class="btn primary" id="playPauseBtn" type="button">⏸ Пауза</button>
+          <button class="btn" id="nextStepBtn" type="button">Далее →</button>
+        </div>
+      </div>
+
+      <div class="sim-body">
+        <div class="sim-stage">
+          <svg id="topoSvg" viewBox="0 0 720 420" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)"/>
+              </marker>
+              <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--green)"/>
+              </marker>
+              <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--amber)"/>
+              </marker>
+              <marker id="arrPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--purple)"/>
+              </marker>
+              <marker id="arrRose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--rose)"/>
+              </marker>
+            </defs>
+
+            <!-- Background static paths aligned to PATHS -->
+            <g id="staticGuides" stroke="var(--border)" stroke-width="1.4" stroke-dasharray="4 5" fill="none" opacity="0.6">
+              <path d="M 150 156 Q 202 88 257 64"/>
+              <path d="M 570 156 Q 518 88 463 64"/>
+              <path d="M 172 204 L 548 204"/>
+              <path d="M 618 254 L 618 336"/>
+            </g>
+
+            <!-- Dynamic animated paths container -->
+            <g id="dynamicLinks"></g>
+
+            <!-- Animated packets container -->
+            <g id="packetLayer"></g>
+
+            <!-- NODE: Coordinator VPS -->
+            <g id="nodeServer" transform="translate(257, 18)">
+              <rect x="0" y="0" width="206" height="86" rx="12" fill="var(--bg-card)" stroke="var(--purple)" stroke-width="1.8"/>
+              <text x="14" y="21" fill="var(--purple)" font-size="10.5" font-weight="700" font-family="var(--font-mono)">VPS • CONTROL PLANE ONLY</text>
+              <text x="14" y="40" fill="var(--text)" font-size="14" font-weight="700">Координатор</text>
+              <text x="14" y="57" fill="var(--text-muted)" font-size="11">WSS E2E • Dual-STUN :3478/79</text>
+              <text x="14" y="74" fill="var(--rose)" font-size="10.5" font-weight="700" font-family="var(--font-mono)" id="serverSubLabel">Data Plane: FORBIDDEN (0B)</text>
+            </g>
+
+            <!-- NAT Shield A -->
+            <g id="natA" transform="translate(185, 158)">
+              <rect x="0" y="0" width="58" height="92" rx="8" fill="var(--bg-elev)" stroke="var(--border-strong)" stroke-width="1.4" stroke-dasharray="3 3"/>
+              <text x="29" y="19" text-anchor="middle" fill="var(--amber)" font-size="10" font-weight="700" font-family="var(--font-mono)">NAT A</text>
+              <text x="29" y="42" text-anchor="middle" fill="var(--text-muted)" font-size="10" id="natAType">eim_cone</text>
+              <text x="29" y="58" text-anchor="middle" fill="var(--text-dim)" font-size="9.5" font-family="var(--font-mono)" id="natAAddr">:41205</text>
+              <circle cx="29" cy="75" r="5" fill="var(--border-strong)" id="natAHole"/>
+            </g>
+
+            <!-- NAT Shield B -->
+            <g id="natB" transform="translate(477, 158)">
+              <rect x="0" y="0" width="58" height="92" rx="8" fill="var(--bg-elev)" stroke="var(--border-strong)" stroke-width="1.4" stroke-dasharray="3 3"/>
+              <text x="29" y="19" text-anchor="middle" fill="var(--amber)" font-size="10" font-weight="700" font-family="var(--font-mono)">NAT B</text>
+              <text x="29" y="42" text-anchor="middle" fill="var(--text-muted)" font-size="10" id="natBType">eim_cone</text>
+              <text x="29" y="58" text-anchor="middle" fill="var(--text-dim)" font-size="9.5" font-family="var(--font-mono)" id="natBAddr">:53810</text>
+              <circle cx="29" cy="75" r="5" fill="var(--border-strong)" id="natBHole"/>
+            </g>
+
+            <!-- NODE: Phone A (You) -->
+            <g id="nodeA" transform="translate(22, 154)">
+              <rect x="0" y="0" width="150" height="100" rx="14" fill="var(--bg-card)" stroke="var(--accent)" stroke-width="1.8"/>
+              <text x="12" y="21" fill="var(--accent)" font-size="10.5" font-weight="700" font-family="var(--font-mono)">ТЕЛЕФОН A (ТЫ)</text>
+              <text x="12" y="41" fill="var(--text)" font-size="13.5" font-weight="700" id="nodeATitle">🇷🇺 Клиент</text>
+              <text x="12" y="58" fill="var(--text-muted)" font-size="11" id="nodeARole">tun0 (fail-closed)</text>
+              <rect x="12" y="69" width="126" height="20" rx="5" fill="var(--bg-code)" stroke="var(--border)"/>
+              <text x="75" y="83" text-anchor="middle" fill="var(--text-dim)" font-size="10" font-family="var(--font-mono)" id="nodeANet">Wi-Fi • Ed25519 IK</text>
+            </g>
+
+            <!-- NODE: Phone B1 (Primary Exit DE) -->
+            <g id="nodeB" transform="translate(548, 154)">
+              <rect id="nodeBRect" x="0" y="0" width="150" height="100" rx="14" fill="var(--bg-card)" stroke="var(--green)" stroke-width="1.8"/>
+              <text x="12" y="21" fill="var(--green)" font-size="10.5" font-weight="700" font-family="var(--font-mono)" id="nodeBTag">ТЕЛЕФОН B1 (EXIT)</text>
+              <text x="12" y="41" fill="var(--text)" font-size="13.5" font-weight="700" id="nodeBTitle">🇩🇪 Primary Exit</text>
+              <text x="12" y="58" fill="var(--text-muted)" font-size="11" id="nodeBRole">L4 Dial + Anti-SSRF</text>
+              <rect x="12" y="69" width="126" height="20" rx="5" fill="var(--bg-code)" stroke="var(--border)"/>
+              <text x="75" y="83" text-anchor="middle" fill="var(--text-dim)" font-size="10" font-family="var(--font-mono)" id="nodeBNet">LTE/IPv6 • mTLS OK</text>
+            </g>
+
+            <!-- NODE: Phone B2 (Hot Standby Exit DE - shown in Failover & NAT scenarios) -->
+            <g id="nodeB2" transform="translate(275, 294)" opacity="0">
+              <rect id="nodeB2Rect" x="0" y="0" width="170" height="84" rx="13" fill="var(--bg-card)" stroke="var(--amber)" stroke-width="1.8"/>
+              <text x="12" y="21" fill="var(--amber)" font-size="10.5" font-weight="700" font-family="var(--font-mono)" id="nodeB2Tag">ТЕЛЕФОН B2 (STANDBY)</text>
+              <text x="12" y="40" fill="var(--text)" font-size="13" font-weight="700" id="nodeB2Title">🇩🇪 Hot Standby</text>
+              <text x="12" y="57" fill="var(--text-muted)" font-size="11" id="nodeB2Role">Idle QUIC (1 ping / 6s)</text>
+              <text x="12" y="73" fill="var(--text-dim)" font-size="10" font-family="var(--font-mono)" id="nodeB2Net">IPv6 Direct • Ready &lt;50ms</text>
+            </g>
+
+            <!-- NODE: Phone C (Extra peer for Dual-Mode) -->
+            <g id="nodeC" transform="translate(22, 314)" opacity="0">
+              <rect x="0" y="0" width="150" height="74" rx="12" fill="var(--bg-card)" stroke="var(--amber)" stroke-width="1.8"/>
+              <text x="12" y="21" fill="var(--amber)" font-size="10.5" font-weight="700" font-family="var(--font-mono)">ТЕЛЕФОН C (ДРУГ)</text>
+              <text x="12" y="40" fill="var(--text)" font-size="13" font-weight="700">🇧🇷 Хочет в 🇷🇺</text>
+              <text x="12" y="58" fill="var(--text-muted)" font-size="11">mTLS к Телефону A</text>
+            </g>
+
+            <!-- NODE: Local ISP A (Dual-mode exit) -->
+            <g id="nodeNetA" transform="translate(250, 324)" opacity="0">
+              <rect x="0" y="0" width="188" height="60" rx="12" fill="var(--bg-card)" stroke="var(--green)" stroke-width="1.5"/>
+              <text x="94" y="24" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="700">🌐 Сайт (видит IP 🇷🇺)</text>
+              <text x="94" y="44" text-anchor="middle" fill="var(--green)" font-size="10.5" font-family="var(--font-mono)">выход A (disallowedApp)</text>
+            </g>
+
+            <!-- NODE: Target Internet B -->
+            <g id="nodeNetB" transform="translate(524, 336)">
+              <rect x="0" y="0" width="174" height="60" rx="12" fill="var(--bg-card)" stroke="var(--border-strong)" stroke-width="1.5"/>
+              <text x="87" y="24" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="700">🌐 Сайт (видит IP 🇩🇪)</text>
+              <text x="87" y="44" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)" id="netBSub">выход через ISP Бро B1</text>
+            </g>
+          </svg>
+
+          <div class="legend">
+            <span class="legend-item"><span class="legend-line" style="background:var(--purple)"></span>E2E Signaling / Dual-STUN</span>
+            <span class="legend-item"><span class="legend-line" style="background:var(--amber)"></span>HMAC Punch / Hot Standby</span>
+            <span class="legend-item"><span class="legend-line" style="background:var(--accent)"></span>Direct QUIC mTLS (Primary)</span>
+            <span class="legend-item"><span class="legend-line" style="background:var(--green)"></span>Локальный выход Exit (Anti-SSRF)</span>
+            <span class="legend-item"><span class="legend-line" style="background:var(--rose)"></span>Отказ / Несовместимый NAT</span>
+          </div>
+        </div>
+
+        <div class="sim-panel">
+          <div class="step-banner">
+            <div class="step-meta">
+              <span id="stepCounter">Шаг 1 из 5</span>
+              <span class="tag tag-purple" id="stepProtoTag">WSS / Ed25519</span>
+            </div>
+            <div class="step-title" id="stepTitle">—</div>
+            <div class="step-text" id="stepText">—</div>
+          </div>
+
+          <div class="step-list" id="stepList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: ANDROID DUAL-MODE INTERNALS -->
+  <section id="android">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">02 / Устройство Android-клиента (INV-3, INV-5)</div>
+        <h2>Одновременный Клиент + Exit без root и без петель</h2>
+      </div>
+      <div class="tabs" id="androidModeTabs">
+        <button class="tab-btn active" data-mode="both" type="button">Оба режима (Dual-Mode)</button>
+        <button class="tab-btn" data-mode="exit" type="button">Только Exit-нода</button>
+        <button class="tab-btn" data-mode="client" type="button">Только Клиент</button>
+      </div>
+    </div>
+
+    <div class="android-wrap">
+      <div class="phone-box">
+        <div class="phone-header">
+          <div>
+            <strong style="font-size:15px;">Внутри одного Android-телефона</strong>
+            <div style="font-size:12.5px; color:var(--text-muted);" id="androidModeSummary">
+              Запущены <code class="inline">TelepatVpnService</code> + <code class="inline">TelepatSeedService</code>. Пакет исключён из <code class="inline">tun0</code>.
+            </div>
+          </div>
+          <span class="tag tag-blue" id="vpnSlotBadge">VpnService: АКТИВЕН</span>
+        </div>
+
+        <div class="circuit-grid">
+          <div class="circuit highlight-out" id="circuitOut">
+            <div class="circuit-title">
+              <span>Контур 1: Исходящий VPN</span>
+              <span class="tag tag-blue">в 🇩🇪</span>
+            </div>
+            <div class="flow-stack">
+              <div class="flow-node">
+                <strong>Все приложения телефона</strong>
+                <span>UID ≠ Telepat (Chrome, TG, YouTube…)</span>
+              </div>
+              <div class="flow-arrow">↓ маршрутизация ОС (fail-closed)</div>
+              <div class="flow-node">
+                <strong>Persistent <code class="inline">tun0</code> + gVisor netstack</strong>
+                <span>Не падает при смене пира; шлёт быстрый <code class="inline">RST</code> при краше</span>
+              </div>
+              <div class="flow-arrow">↓ Pool Manager (Primary + Standby)</div>
+              <div class="flow-node">
+                <strong>QUIC mTLS 1.3 (ALPN <code class="inline">telepat/1</code>)</strong>
+                <span>0-RTT TCP-стримы + RFC 9221 UDP + <code class="inline">DNS_REQ</code></span>
+              </div>
+              <div class="flow-arrow">↓ прямой P2P (0B через VPS)</div>
+              <div class="flow-node" style="border-color:var(--accent);">
+                <strong>Интернет через 🇩🇪 Телефон B1/B2</strong>
+                <span>Сайты видят IP и Geo-DNS страны друга</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="circuit highlight-exit" id="circuitExit">
+            <div class="circuit-title">
+              <span>Контур 2: Входящая Exit-нода</span>
+              <span class="tag tag-green">из 🇷🇺</span>
+            </div>
+            <div class="flow-stack">
+              <div class="flow-node">
+                <strong>Входящий QUIC от Бро C (или B!)</strong>
+                <span>Проверка <code class="inline">IK_pub</code> в локальном Trust Store</span>
+              </div>
+              <div class="flow-arrow">↓ Zero-Trust Policy &amp; Quotas</div>
+              <div class="flow-node">
+                <strong>Post-DNS Anti-SSRF Фильтр</strong>
+                <span>Блок RFC 1918/6598/loopback/LAN до <code class="inline">Dial</code></span>
+              </div>
+              <div class="flow-arrow">↓ в обход <code class="inline">tun0</code>!</div>
+              <div class="flow-node">
+                <strong>Обычный <code class="inline">net.Dial</code> (без root)</strong>
+                <span><code class="inline">addDisallowedApplication(packageName)</code></span>
+              </div>
+              <div class="flow-arrow">↓ напрямую в Wi-Fi / LTE</div>
+              <div class="flow-node" style="border-color:var(--green);">
+                <strong>Локальный ISP телефона (🇷🇺)</strong>
+                <span>Работает даже взаимно A ↔ B без петли!</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout" id="androidCallout">
+          <strong>Взаимный выход A ↔ B без петли:</strong> <code class="inline">addDisallowedApplication(packageName)</code> на уровне Linux UID-правил выводит все сокеты Telepat (включая нативный Go-код) мимо <code class="inline">tun0</code>. Поэтому ты можешь сидеть в интернете через друга B (🇩🇪), пока друг B (или C) одновременно выходит в интернет через твоего локального оператора (🇷🇺).
+        </div>
+      </div>
+
+      <div class="pipeline-card">
+        <div>
+          <strong style="font-size:15px;">Путь запроса без root + защита сети друга</strong>
+          <div style="font-size:12.5px; color:var(--text-muted);">Соответствие <code class="inline">RFC-0001 §6, §8</code></div>
+        </div>
+
+        <div class="layer-row">
+          <div class="layer-badge">1. TUN + DNS</div>
+          <div class="layer-body">
+            <h4>Перехват на клиенте (<code class="inline">10.77.0.2:53</code>)</h4>
+            <p>UDP-запросы к виртуальному DNS уходят кадрами <code class="inline">DNS_REQ</code> на Exit, где проходят валидацию RFC 1035 (блок <code class="inline">.local</code>/<code class="inline">.lan</code>/приватных PTR) и резолвятся через публичный DNS оператора или <code class="inline">1.1.1.1</code>/<code class="inline">8.8.8.8</code> (в обход LAN-роутера) с Anti-SSRF проверкой ответа.</p>
+          </div>
+        </div>
+
+        <div class="layer-row">
+          <div class="layer-badge">2. NETSTACK</div>
+          <div class="layer-body">
+            <h4>Терминация L3 → L4 в user-space</h4>
+            <p><code class="inline">gVisor netstack</code> преобразует IP-пакеты из <code class="inline">tun0</code> в TCP-стримы и UDP-потоки. При смерти <code class="inline">Primary</code> мгновенно отдаёт локальный <code class="inline">TCP RST</code>.</p>
+          </div>
+        </div>
+
+        <div class="layer-row">
+          <div class="layer-badge">3. QUIC P2P</div>
+          <div class="layer-body">
+            <h4>0-RTT стримы + RFC 9221 Datagrams</h4>
+            <p>TCP идёт в отдельных QUIC-стримах без ожидания ответа (0-RTT), UDP/HTTP3 — в датаграммах без ретрансмитов. При смене Wi-Fi ↔ LTE срабатывает Connection Migration.</p>
+          </div>
+        </div>
+
+        <div class="layer-row">
+          <div class="layer-badge">4. ANTI-SSRF</div>
+          <div class="layer-body">
+            <h4>Динамический Post-DNS Anti-SSRF на Exit</h4>
+            <p>Перед <code class="inline">net.Dial</code> Exit проверяет IP и порт: блокируются RFC 1918/6598/loopback, NAT64, живые подсети ОС и <code class="inline">LinkProperties</code> (IPv6 <code class="inline">/64</code>), собственный внешний IP (anti-hairpinning) и 18 LAN/amplification портов (<code class="inline">ERR_DEST_FORBIDDEN</code>).</p>
+          </div>
+        </div>
+
+        <div class="layer-row">
+          <div class="layer-badge">5. IPv6 EYE</div>
+          <div class="layer-body">
+            <h4>Happy Eyeballs (RFC 8305) для IPv4-only Exit</h4>
+            <p>Если на Exit нет IPv6, он мгновенно возвращает <code class="inline">ERR_UNREACHABLE</code> — клиент отдаёт <code class="inline">ICMPv6 Unreachable</code>, и браузер за &lt;50 мс переходит на IPv4 без задержек.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: PROTOCOL SPEC -->
+  <section id="protocol">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">03 / Спецификация протокола RFC-0001</div>
+        <h2>Форматы сообщений, Zero-Trust криптография и Failover</h2>
+      </div>
+      <div class="tabs" id="protoTabs">
+        <button class="tab-btn active" data-proto="signaling" type="button">WSS Signaling (E2E)</button>
+        <button class="tab-btn" data-proto="udp" type="button">UDP Mux 0x1B54 &amp; Punch</button>
+        <button class="tab-btn" data-proto="proxy" type="button">QUIC Data Plane</button>
+        <button class="tab-btn" data-proto="failover" type="button">Failover &amp; DRAIN</button>
+        <button class="tab-btn" data-proto="security" type="button">Zero-Trust &amp; ACL</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <!-- Tab 1: Signaling -->
+      <div class="proto-panel active" id="proto-signaling">
+        <div class="proto-grid">
+          <div>
+            <h3 style="font-size:15px; margin-bottom:8px;">1. Ed25519 Challenge-Response + Signed Presence</h3>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">
+              Паролей и bearer-токенов нет. Координатор проверяет <code class="inline">IK_pub</code> по allowlist/инвайту (или open-режиму), сам считает GeoIP, а <code class="inline">PresenceDescriptor</code> (включая опциональный флаг свободной раздачи <code class="inline">public_exit</code>) подписывается пиром с доменом <code class="inline">"telepat-presence-v1"</code>. Открытые точки запрашиваются отдельно через <code class="inline">watch_public</code> → <code class="inline">public_roster</code>.
+            </p>
+            <pre class="code"><span class="c-dim">// Подписанное присутствие (TTL = 120s, refresh = 45s)</span>
+{
+  <span class="c-key">"t"</span>: <span class="c-str">"presence_update"</span>,
+  <span class="c-key">"descriptor"</span>: {
+    <span class="c-key">"active_clients"</span>: <span class="c-num">1</span>,
+    <span class="c-key">"charging"</span>: <span class="c-kw">true</span>,
+    <span class="c-key">"display_name"</span>: <span class="c-str">"Pixel 9"</span>,
+    <span class="c-key">"exit_ready"</span>: <span class="c-kw">true</span>,
+    <span class="c-key">"expires_at"</span>: <span class="c-num">1766960120</span>,
+    <span class="c-key">"has_ipv6"</span>: <span class="c-kw">true</span>,
+    <span class="c-key">"load_pct"</span>: <span class="c-num">15</span>,
+    <span class="c-key">"max_clients"</span>: <span class="c-num">3</span>,
+    <span class="c-key">"nat_type"</span>: <span class="c-str">"eim_cone"</span>,
+    <span class="c-key">"net_kind"</span>: <span class="c-str">"wifi"</span>,
+    <span class="c-key">"peer_id"</span>: <span class="c-str">"a9f3...32B"</span>,
+    <span class="c-key">"public_exit"</span>: <span class="c-kw">true</span>,
+    <span class="c-key">"seq"</span>: <span class="c-num">42</span>
+  },
+  <span class="c-key">"sig"</span>: <span class="c-str">"&lt;Ed25519(IK_priv, telepat-presence-v1 || JCS)&gt;"</span>
+}</pre>
+          </div>
+          <div>
+            <h3 style="font-size:15px; margin-bottom:8px;">2. Непрозрачный конверт <code class="inline">signal_sealed</code> и Offline Mailbox</h3>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">
+              Кандидаты IP:port, нонсы пробивки и взаимное добавление друзей (<code class="inline">friend_accept</code>/<code class="inline">friend_ack</code>) шифруются <code class="inline">X25519(EK_A, EK_B) + XChaCha20-Poly1305</code>. При <code class="inline">store_if_offline=true</code> Координатор кладёт непрозрачный конверт в offline mailbox (TTL 7д → <code class="inline">signal_queued</code>). Для публичных оферов и mutual pairing прикладываются <code class="inline">from_ik_pub</code> / <code class="inline">from_ek_*</code>.
+            </p>
+            <pre class="code"><span class="c-dim">// Внешний конверт (видит Координатор)</span>
+{
+  <span class="c-key">"t"</span>: <span class="c-str">"signal_sealed"</span>,
+  <span class="c-key">"to"</span>: <span class="c-str">"&lt;peer_b_id&gt;"</span>, <span class="c-key">"from"</span>: <span class="c-str">"&lt;peer_a_id&gt;"</span>,
+  <span class="c-key">"nonce"</span>: <span class="c-str">"&lt;24B&gt;"</span>,
+  <span class="c-key">"ciphertext"</span>: <span class="c-str">"&lt;XChaCha20-Poly1305&gt;"</span>,
+  <span class="c-key">"sig"</span>: <span class="c-str">"&lt;Ed25519(telepat-signal-v1 || ...)&gt;"</span>,
+  <span class="c-key">"store_if_offline"</span>: <span class="c-kw">false</span>
+}
+<span class="c-dim">// Внутри ciphertext (только A и B):</span>
+{ <span class="c-key">"kind"</span>: <span class="c-str">"dial_offer"</span> | <span class="c-str">"dial_answer"</span> | <span class="c-str">"friend_accept"</span> | <span class="c-str">"friend_ack"</span>,
+  <span class="c-key">"session_id"</span>: <span class="c-str">"7f2c91e0"</span>, <span class="c-key">"punch_nonce_a"</span>: <span class="c-str">"&lt;16B&gt;"</span>,
+  <span class="c-key">"candidates"</span>: [<span class="c-str">"ipv6"</span>, <span class="c-str">"srflx"</span>, <span class="c-str">"lan"</span>] }</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: UDP Mux -->
+      <div class="proto-panel" id="proto-udp">
+        <p style="font-size:13.5px; color:var(--text-muted); margin-bottom:12px;">
+          Служебные UDP-пакеты Telepat используют префикс <code class="inline">0x1B 0x54</code> (верхние биты <code class="inline">00</code>) и строгие фиксированные длины по типу пакета — <strong>без коллизии со стандартным STUN и с поддержкой QUIC RFC 9443 / RFC 9287 Fixed Bit GREASE</strong> на одном сокете (с атомарным <code class="inline">Rebind()</code> при смене сети).
+        </p>
+
+        <h4 style="font-size:13.5px; margin-top:8px;">Dual-Port STUN (<code class="inline">:3478</code> и <code class="inline">:3479</code> / 2 IP по RFC 5780) — классификация NAT</h4>
+        <div class="packet-diagram">
+          <div class="pkt-field"><b>0x1B 0x54</b><small>2B magic (bits 00)</small></div>
+          <div class="pkt-field"><b>0x01 / 0x02</b><small>1B BIND_REQ / RESP</small></div>
+          <div class="pkt-field"><b>tx_id</b><small>8B случайный ID</small></div>
+          <div class="pkt-field"><b>af + ip + port</b><small>в RESP: 1B + 4/16B + 2B</small></div>
+        </div>
+
+        <h4 style="font-size:13.5px; margin-top:12px;">Аутентифицированный Hole Punching (4×40 мс + 12×150 мс + STUN keepalive 12 с; победа только по PUNCH_ACK)</h4>
+        <div class="packet-diagram">
+          <div class="pkt-field"><b>0x1B 0x54</b><small>2B magic</small></div>
+          <div class="pkt-field"><b>0x03 / 0x04</b><small>1B PROBE / ACK</small></div>
+          <div class="pkt-field"><b>session_id</b><small>8B из E2E offer</small></div>
+          <div class="pkt-field"><b>seq</b><small>2B BE</small></div>
+          <div class="pkt-field" style="flex:2;"><b>HMAC-SHA256[0:16]</b><small>ключ HKDF(X25519, session_id || nonce_a || nonce_b)</small></div>
+        </div>
+
+        <div class="callout callout-rose" style="margin-top:8px;">
+          <strong>INV-1 (Zero Server Relay):</strong> тип пакета <code class="inline">RELAY_DATA</code> в протоколе Координатора отсутствует. Перед пробивкой обновляется STUN-маппинг (если старше 25 с), а кандидаты для публичных клиентов фильтруются Anti-SSRF (<code class="inline">IsAllowedPunchIP</code>). Если за <code class="inline">3500 мс</code> прямой <code class="inline">PUNCH_ACK</code> не получен, пара уходит в короткий cooldown (1.5–12 с), и Pool Manager переходит к следующему пиру.
+        </div>
+      </div>
+
+      <!-- Tab 3: QUIC L4 Proxy -->
+      <div class="proto-panel" id="proto-proxy">
+        <div class="proto-grid">
+          <div>
+            <h3 style="font-size:15px; margin-bottom:8px;">Control Stream (Stream 0) + 0-RTT TCP</h3>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:8px;">
+              Control Stream несёт <code class="inline">HELLO_CAPS</code>, <code class="inline">PING/PONG</code> (с телеметрией нагрузки/батареи), <code class="inline">DRAIN</code>, <code class="inline">DNS_REQ/RESP</code> и <code class="inline">MODE_SWITCH (STANDBY→ACTIVE)</code>.
+            </p>
+            <div class="packet-diagram">
+              <div class="pkt-field"><b>ver=1</b><small>1B</small></div>
+              <div class="pkt-field"><b>cmd=1</b><small>TCP 1B</small></div>
+              <div class="pkt-field"><b>atyp</b><small>v4/v6/FQDN</small></div>
+              <div class="pkt-field"><b>addr+port</b><small>N + 2B</small></div>
+              <div class="pkt-field" style="flex:2;"><b>raw TCP bytes…</b><small>0-RTT без лишнего RTT</small></div>
+            </div>
+            <p style="font-size:12.5px; color:var(--text-muted);">
+              Exit отвечает 1 байтом статуса (<code class="inline">0x00 OK</code> / <code class="inline">0x01 FORBIDDEN</code> / <code class="inline">0x05 DRAINING</code>) и начинает двусторонний pipe.
+            </p>
+          </div>
+          <div>
+            <h3 style="font-size:15px; margin-bottom:8px;">UDP (RFC 9221 Datagrams)</h3>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:8px;">
+              Обычные UDP-пакеты (HTTP/3, QUIC, VoIP, игры) идут без ретрансмитов как QUIC Datagrams (<code class="inline">MaxDatagramPayload = 1320</code> байт).
+            </p>
+            <div class="packet-diagram">
+              <div class="pkt-field"><b>flow_id</b><small>4B</small></div>
+              <div class="pkt-field"><b>atyp</b><small>1B</small></div>
+              <div class="pkt-field"><b>addr+port</b><small>N + 2B</small></div>
+              <div class="pkt-field" style="flex:2;"><b>UDP payload</b><small>TTL на Exit = 60s, ≤512 flows</small></div>
+            </div>
+            <p style="font-size:12.5px; color:var(--text-muted);">
+              Код <code class="inline">cmd=0x02 (UDP_STREAM)</code> зарезервирован для v2 (крупные UDP &gt; 1320 Б).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4: Failover -->
+      <div class="proto-panel" id="proto-failover">
+        <div class="proto-grid">
+          <div>
+            <h3 style="font-size:15px; margin-bottom:8px;">Конечный автомат пула (Primary + Hot Standby)</h3>
+            <pre class="code"><span class="c-kw">[IDLE]</span> ──(VPN ON)──► <span class="c-key">[CONNECTING]</span> ──► <span class="c-str">[PRIMARY (ACTIVE)]</span>
+                         │ ▲                  │          │
+            (punch fail) │ │ (&lt;50ms)  (DRAIN) │          │ (DPD 3s)
+                         ▼ │                  ▼          ▼
+                <span class="c-num">[COOLDOWN / NEXT]</span> ◄─── <span class="c-num">[DRAINING]</span>  <span class="c-kw">[HARD_FAILOVER]</span>
+                                           │              │
+<span class="c-str">[STANDBY (HOT)]</span> ◄──(warm-up)──             └──────┬───────┘
+       │                                          ▼
+       └────────(swap + MODE_SWITCH)──────► <span class="c-str">[NEW PRIMARY]</span></pre>
+          </div>
+          <div class="checklist">
+            <div class="check-item">
+              <div class="check-icon">🟢</div>
+              <div>
+                <strong>Плановый <code class="inline">DRAIN</code> и Soft Handover — 0 обрывов</strong>
+                <span>При <code class="inline">DRAIN</code> (3 с при выключении Exit / 10 с для <code class="inline">DRAIN_PUBLIC_OFF</code>) и Phase-1 Soft Handover (1-й пропуск DPD ~1–1.5 с при живом <code class="inline">STANDBY</code>) новые потоки за &lt;50 мс уходят на резерв, а старые TCP доживают без сброса.</span>
+              </div>
+            </div>
+            <div class="check-item">
+              <div class="check-icon">⚡</div>
+              <div>
+                <strong>Внезапный краш — 2-фазный DPD + локальный <code class="inline">TCP RST</code></strong>
+                <span>Активный <code class="inline">PING</code> раз в 700 мс (idle/standby — 6 с) + верификация <code class="inline">PEER_OFFLINE</code>. После 3 пропусков (~3.1–3.8 с) мёртвым TCP шлётся <code class="inline">RST</code> (нет 60с фризов!), UDP/HTTP3 перепривязываются, DNS ретранслируются.</span>
+              </div>
+            </div>
+            <div class="check-item">
+              <div class="check-icon">🔒</div>
+              <div>
+                <strong>Региональный failover, возврат в страну и Fail-Closed</strong>
+                <span>Если в стране нет пиров, Haversine-скоринг подбирает ближайшего соседа (в рамках <code class="inline">INV-6</code>) и плавно возвращает обратно через 20 с стабильности. При 0 пиров <code class="inline">tun0</code> держит Fail-Closed kill switch.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 5: Zero-Trust Security -->
+      <div class="proto-panel" id="proto-security">
+        <div class="proto-grid">
+          <div class="checklist">
+            <div class="check-item">
+              <div class="check-icon">🔑</div>
+              <div>
+                <strong>Out-of-Band Trust Store, Mutual Pairing и Public Exit</strong>
+                <span>Друзья добавляются через <code class="inline">telepat://peer/v1?…&amp;exp=…&amp;tok=…</code> (с взаимным E2E <code class="inline">friend_accept</code> через offline mailbox), отзыв — персистентно и мгновенно (<code class="inline">ERR_REVOKED</code>). В режиме «Свободная раздача» (<code class="inline">public_exit=true</code>) гости получают <code class="inline">PublicAdmission</code> (30 с) после <code class="inline">dial_offer</code>, а выключение шлёт <code class="inline">DRAIN_PUBLIC_OFF</code> только гостям.</span>
+              </div>
+            </div>
+            <div class="check-item">
+              <div class="check-icon">🧭</div>
+              <div>
+                <strong>Разделение доменов подписей (RFC-0001 §3.3)</strong>
+                <span>Уникальные префиксы <code class="inline">telepat-ek-v1</code>, <code class="inline">telepat-auth-v1</code>, <code class="inline">telepat-presence-v1</code>, <code class="inline">telepat-signal-v1</code>, <code class="inline">telepat-telemetry-v1</code>, <code class="inline">telepat-thanks-v1</code> исключают cross-protocol replay.</span>
+              </div>
+            </div>
+          </div>
+          <div class="checklist">
+            <div class="check-item">
+              <div class="check-icon">🛡️</div>
+              <div>
+                <strong>Динамический Post-DNS Anti-SSRF и защита DNS/LAN</strong>
+                <span>Блокируются RFC 1918/6598/loopback, NAT64, 6to4/Teredo, живые подсети ОС/<code class="inline">LinkProperties</code> (IPv6 <code class="inline">/64</code>), свой внешний STUN-IP (anti-hairpinning), 18 LAN/amplification портов и LAN-суффиксы в DNS (<code class="inline">.local</code>/<code class="inline">.lan</code>/PTR).</span>
+              </div>
+            </div>
+            <div class="check-item">
+              <div class="check-icon">🚫</div>
+              <div>
+                <strong>Однонаправленность, квоты и Zero-Logging</strong>
+                <span>Exit не открывает стримы к клиенту; действуют per-PeerID лимиты стримов (256 trusted / 128 public), UDP flows (512), DNS (40 req/s), скорости (дефолт 15 Мбит/с), персистентной дневной квоты и запрет записи доменов/IP на диск.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: NAT MATRIX (ZERO-RELAY) & ANDROID LIFECYCLE -->
+  <section id="nat-lifecycle">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">04 / Реальные сети без серверного релея</div>
+        <h2>Матрица NAT (Zero-Relay) и Android Lifecycle</h2>
+      </div>
+      <p class="sec-desc">Как Dual-Port STUN и пул пиров заменяют серверный релей, и как Exit-нода культурно уходит через <code class="inline">DRAIN</code>.</p>
+    </div>
+
+    <div class="two-col">
+      <div class="card" style="overflow:hidden;">
+        <div style="padding:14px 16px; border-bottom:1px solid var(--border); font-weight:600; font-size:14.5px;">
+          Матрица совместимости пар пиров (INV-1: 0B через VPS)
+        </div>
+        <div class="table-wrap">
+          <table class="matrix">
+            <thead>
+              <tr>
+                <th>Пир A</th>
+                <th>Пир B</th>
+                <th>Исход</th>
+                <th>Механизм RFC-0001</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>IPv6 (<code class="inline">ipv6_direct</code>)</td>
+                <td>IPv6 (<code class="inline">ipv6_direct</code>)</td>
+                <td><span class="tag tag-green">Direct P2P</span></td>
+                <td>Пробивка stateful firewall без NAT (приоритет №1)</td>
+              </tr>
+              <tr>
+                <td><code class="inline">eim_cone</code> / <code class="inline">open</code></td>
+                <td><code class="inline">eim_cone</code> / <code class="inline">open</code></td>
+                <td><span class="tag tag-green">Direct P2P</span></td>
+                <td>Синхронный HMAC <code class="inline">PUNCH_PROBE</code></td>
+              </tr>
+              <tr>
+                <td><code class="inline">eim_cone</code></td>
+                <td>Symmetric (<code class="inline">edm_*</code>)</td>
+                <td><span class="tag tag-green">Direct P2P</span></td>
+                <td>Peer-reflexive learning (ответ на фактический src-порт)</td>
+              </tr>
+              <tr>
+                <td>Symmetric (<code class="inline">edm_seq</code>)</td>
+                <td>Symmetric (<code class="inline">edm_seq</code>)</td>
+                <td><span class="tag tag-amber">Port Predict</span></td>
+                <td>Ограниченное окно ±6 шагов по <code class="inline">port_stride</code></td>
+              </tr>
+              <tr>
+                <td>Symmetric (<code class="inline">edm_rand</code>)</td>
+                <td>Symmetric (<code class="inline">edm_rand</code>)</td>
+                <td><span class="tag tag-rose">Penalty → Next</span></td>
+                <td>Штрафуется скорингом (-15); приоритет у IPv6/Cone пира в пуле (без Relay!)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="padding:16px;">
+        <div style="font-weight:600; font-size:14.5px; margin-bottom:12px;">
+          Жизненный цикл Android Exit-ноды и триггеры <code class="inline">DRAIN</code>
+        </div>
+        <div class="checklist">
+          <div class="check-item">
+            <div class="check-icon">1</div>
+            <div>
+              <strong><code class="inline">PARTIAL_WAKE_LOCK</code> + <code class="inline">WifiLock</code> и Doze Whitelist</strong>
+              <span><code class="inline">TelepatSeedService</code> удерживает <code class="inline">PARTIAL_WAKE_LOCK</code> (и <code class="inline">WifiLock</code> на Wi-Fi) на всё время активной раздачи, чтобы STUN keepalive (12 с), WSS и QUIC не замирали при погашенном экране, и сразу отпускает их на паузе/остановке.</span>
+            </div>
+          </div>
+          <div class="check-item">
+            <div class="check-icon">2</div>
+            <div>
+              <strong>Авто-<code class="inline">DRAIN</code> при чужом VPN (<code class="inline">TRANSPORT_VPN</code>)</strong>
+              <span>При включённой опции «Пауза при другом VPN» Exit шлёт <code class="inline">DRAIN_FOREIGN_VPN</code>; по умолчанию раздача работает и поверх стороннего VPN/AdGuard с автообновлением страны.</span>
+            </div>
+          </div>
+          <div class="check-item">
+            <div class="check-icon">3</div>
+            <div>
+              <strong>Авто-<code class="inline">DRAIN</code> по батарее и тарифу</strong>
+              <span>Заряд &lt; 25% → <code class="inline">DRAIN_LOW_BATTERY</code>; переход Wi-Fi → LTE при <code class="inline">wifi_only=true</code> → <code class="inline">DRAIN_NET_POLICY</code>. Клиенты плавно уходят на <code class="inline">STANDBY</code>.</span>
+            </div>
+          </div>
+          <div class="check-item">
+            <div class="check-icon">4</div>
+            <div>
+              <strong>Домашние Exit-ноды тем же бинарём</strong>
+              <span>Тот же Go-движок Telepat Core запускается CLI на Raspberry Pi / роутере друзей — обеспечивает надёжные IPv6/Cone узлы в пуле 24/7.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: STACK, TIMERS & CONFORMANCE ROADMAP -->
+  <section id="roadmap">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">05 / Реализация и таймеры RFC-0001</div>
+        <h2>Стек, ключевые таймеры и 4 Conformance Levels</h2>
+      </div>
+      <p class="sec-desc">От CLI-доказательства прямого P2P до полноценного Dual-Mode Android-приложения с бесшовным переключением.</p>
+    </div>
+
+    <div class="timers-bar">
+      <div class="timer-chip"><b>3500 мс</b><span>T_PUNCH_TIMEOUT</span></div>
+      <div class="timer-chip"><b>&lt; 50 мс</b><span>Swap на Hot Standby</span></div>
+      <div class="timer-chip"><b>700 мс</b><span>Active Heartbeat PING</span></div>
+      <div class="timer-chip"><b>~1.0–1.5 с</b><span>Phase-1 Soft Handover</span></div>
+      <div class="timer-chip"><b>3 / 10 с</b><span>Graceful DRAIN окно</span></div>
+      <div class="timer-chip"><b>6000 мс</b><span>Idle / Standby keepalive</span></div>
+    </div>
+
+    <div class="stack-grid">
+      <div class="stack-card">
+        <span class="tag tag-purple">VPS • Control Plane ONLY</span>
+        <h3>Координатор (Go)</h3>
+        <p>Один бинарь (&lt; 30 MB RAM), нулевой доступ к трафику, строгие rate limits и allowlist публичных ключей.</p>
+        <ul class="stack-list">
+          <li>WSS + Ed25519 challenge-response</li>
+          <li>Dual-Port/Dual-IP UDP STUN (<code class="inline">0x1B 0x54</code>)</li>
+          <li>GeoLite2 + маршрутизация <code class="inline">signal_sealed</code></li>
+        </ul>
+      </div>
+
+      <div class="stack-card">
+        <span class="tag tag-blue">Core • Go + gomobile .aar</span>
+        <h3>Telepat Core</h3>
+        <p>Единое сетевое ядро для Android и опциональных домашних Linux/CLI exit-нод.</p>
+        <ul class="stack-list">
+          <li><code class="inline">quic-go</code> (mTLS Ed25519, RFC 9221, Migration)</li>
+          <li><code class="inline">gVisor netstack</code> + Pool Manager (<code class="inline">Primary+Standby</code>)</li>
+          <li>Post-DNS Anti-SSRF + односокетный UDP mux</li>
+        </ul>
+      </div>
+
+      <div class="stack-card">
+        <span class="tag tag-green">Android • Kotlin</span>
+        <h3>Приложение Telepat</h3>
+        <p>Material 3 UI (Views + ViewBinding), системная обвязка Dual-Mode и локальный Trust Store с шифрованием ключей в Android Keystore.</p>
+        <ul class="stack-list">
+          <li><code class="inline">TelepatSeedService</code> + <code class="inline">TelepatVpnService</code></li>
+          <li><code class="inline">addDisallowedApplication(packageName)</code></li>
+          <li>QR / mutual friend pairing, политики батареи/Wi-Fi</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="roadmap">
+      <div class="phase">
+        <div class="phase-num">LEVEL 1</div>
+        <h4>Control &amp; Punching PoC</h4>
+        <p>Координатор (WSS Ed25519 + Dual-STUN + <code class="inline">signal_sealed</code>) и CLI-пир на Go с UDP mux <code class="inline">0x1B 0x54</code> и QUIC mTLS 1.3.</p>
+        <div class="done-crit">✓ Прямой QUIC PING за разными NAT, 0B через VPS</div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-num">LEVEL 2</div>
+        <h4>L4 Proxy &amp; Zero-Trust Exit</h4>
+        <p>0-RTT TCP-стримы, RFC 9221 UDP, Geo-DNS, post-DNS Anti-SSRF, квоты, <code class="inline">DRAIN</code> и проверка через локальный SOCKS5.</p>
+        <div class="done-crit">✓ Внешний IP друга; 192.168.1.1 → ERR_DEST_FORBIDDEN</div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-num">LEVEL 3</div>
+        <h4>Pool &amp; Seamless Failover</h4>
+        <p><code class="inline">PRIMARY + STANDBY</code>, адаптивный DPD, <code class="inline">DRAIN</code>, быстрый локальный <code class="inline">TCP RST</code>, ретрансляция DNS, тест с <code class="inline">kill -9</code>.</p>
+        <div class="done-crit">✓ &lt;100 мс на DRAIN, &lt;3.2 с на краш без фриза</div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-num">LEVEL 4</div>
+        <h4>Android Dual-Mode App</h4>
+        <p><code class="inline">gomobile .aar</code>, <code class="inline">tun0</code> + <code class="inline">netstack</code>, <code class="inline">addDisallowedApplication</code>, детектор чужого VPN, QR Trust Store.</p>
+        <div class="done-crit">✓ Взаимный A ↔ B выход на двух Android без петли</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="container">
+  <span>Telepat RFC-0001 — Zero-Trust P2P Mobile Exit-Node VPN (Zero Server Relay)</span>
+  <span>Самодостаточный документ • синхронизирован с RFC-0001-telepat.md</span>
+</footer>
+
+<script>
+(function () {
+  // === Theme Toggle ===
+  const root = document.documentElement;
+  const themeBtn = document.getElementById('themeToggle');
+  const themeIcon = document.getElementById('themeIcon');
+  const themeLabel = document.getElementById('themeLabel');
+
+  function applyTheme(t) {
+    root.setAttribute('data-theme', t);
+    themeIcon.textContent = t === 'dark' ? '☀️' : '🌙';
+    themeLabel.textContent = t === 'dark' ? 'Светлая' : 'Тёмная';
+  }
+  themeBtn.addEventListener('click', () => {
+    applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+
+  // === Simulator Data (Aligned to RFC-0001) ===
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const PATHS = {
+    aToServer: 'M 150 156 Q 202 88 257 64',
+    bToServer: 'M 570 156 Q 518 88 463 64',
+    aDirectB: 'M 172 204 L 548 204',
+    bDirectA: 'M 548 218 L 172 218',
+    natAToNatB: 'M 243 204 L 477 204',
+    natAToMid: 'M 243 196 L 352 196',
+    natBToMid: 'M 477 212 L 368 212',
+    bToNetB: 'M 618 254 L 618 336',
+    aToB2: 'M 150 254 Q 200 326 275 336',
+    b2ToNetB: 'M 445 352 L 524 366',
+    cToA: 'M 97 314 L 97 254',
+    aToNetA: 'M 140 254 Q 185 354 250 354'
+  };
+
+  const SCENARIOS = {
+    p2p: {
+      natA: { type: 'eim_cone', addr: ':41205' },
+      natB: { type: 'eim_cone', addr: ':53810' },
+      serverSub: 'Data Plane: FORBIDDEN (0B)',
+      nodeANet: 'Wi-Fi • Ed25519 IK',
+      nodeBTag: 'ТЕЛЕФОН B1 (EXIT)',
+      nodeBTitle: '🇩🇪 Primary Exit',
+      nodeBNet: 'IPv6/Cone • mTLS',
+      netBSub: 'выход через ISP Бро B1',
+      showDual: false,
+      showB2: false,
+      steps: [
+        {
+          title: 'Ed25519 Auth + Signed Presence',
+          proto: 'WSS / Ed25519',
+          tagClass: 'tag-purple',
+          text: 'Оба телефона проходят challenge-response по IK_pub (без паролей) и публикуют подписанный PresenceDescriptor. Координатор добавляет GeoIP по реальному IP, но не может подделать дескриптор.',
+          links: [
+            { d: PATHS.aToServer, color: 'var(--purple)', marker: 'arrPurple', dashed: true },
+            { d: PATHS.bToServer, color: 'var(--purple)', marker: 'arrPurple', dashed: true }
+          ],
+          packets: [
+            { d: PATHS.aToServer, color: 'var(--purple)', label: 'AUTH+SIG', dur: 1650 },
+            { d: PATHS.bToServer, color: 'var(--purple)', label: 'PRESENCE', dur: 1650 }
+          ]
+        },
+        {
+          title: 'Dual-Port STUN (0x1B 0x54) → тип NAT',
+          proto: 'UDP 0x1B54 BIND',
+          tagClass: 'tag-purple',
+          text: 'С основного P2P-сокета оба телефона шлют BIND_REQ на 2 порта (:3478/:3479) — определяют свой nat_type (eim_cone) и внешние IP:port. Префикс 0x1B 0x54 не конфликтует с QUIC (RFC 9443).',
+          links: [
+            { d: PATHS.aToServer, color: 'var(--purple)', marker: 'arrPurple' },
+            { d: PATHS.bToServer, color: 'var(--purple)', marker: 'arrPurple' }
+          ],
+          packets: [
+            { d: PATHS.aToServer, color: 'var(--purple)', label: 'BIND x2', dur: 1300, bounce: true },
+            { d: PATHS.bToServer, color: 'var(--purple)', label: 'BIND x2', dur: 1300, bounce: true }
+          ],
+          holes: { a: 'var(--amber)', b: 'var(--amber)' }
+        },
+        {
+          title: 'E2E-конверт SIGNAL_SEALED (Zero-Knowledge VPS)',
+          proto: 'X25519 + XChaCha20',
+          tagClass: 'tag-purple',
+          text: 'A и B обмениваются DIAL_OFFER / DIAL_ANSWER (IPv6, srflx, LAN кандидаты + эфемерные нонсы) внутри XChaCha20-Poly1305. Координатор пересылает шифртекст вслепую.',
+          links: [
+            { d: PATHS.aToServer, color: 'var(--purple)', dashed: true },
+            { d: PATHS.bToServer, color: 'var(--purple)', dashed: true }
+          ],
+          packets: [
+            { d: PATHS.aToServer, color: 'var(--amber)', label: 'SEALED', dur: 1250 },
+            { d: PATHS.bToServer, color: 'var(--amber)', label: 'SEALED', dur: 1250, reverse: true }
+          ],
+          holes: { a: 'var(--amber)', b: 'var(--amber)' }
+        },
+        {
+          title: 'HMAC-аутентифицированный Hole Punching',
+          proto: 'UDP PUNCH + HMAC',
+          tagClass: 'tag-amber',
+          text: 'Оба синхронно шлют залп PUNCH_PROBE (4×40 мс + 12×150 мс), подписанных HMAC на общем ключе HKDF(X25519). Даже Координатор не может подделать пробивку. Победа фиксируется только по PUNCH_ACK!',
+          links: [
+            { d: PATHS.aDirectB, color: 'var(--amber)', dashed: true }
+          ],
+          packets: [
+            { d: PATHS.natAToNatB, color: 'var(--amber)', label: 'HMAC PUNCH', dur: 1250 },
+            { d: PATHS.natAToNatB, color: 'var(--amber)', label: 'PUNCH ACK', dur: 1250, reverse: true }
+          ],
+          holes: { a: 'var(--green)', b: 'var(--green)' }
+        },
+        {
+          title: 'Прямой QUIC mTLS 1.3 (0 байт через VPS)',
+          proto: 'QUIC mTLS • telepat/1',
+          tagClass: 'tag-blue',
+          text: 'На том же сокете поднимается QUIC с взаимной проверкой Ed25519 по Trust Store. TCP-стримы и UDP идут напрямую через Exit B1 с Anti-SSRF проверкой. Координатор в Data Plane не участвует.',
+          links: [
+            { d: PATHS.aDirectB, color: 'var(--accent)', width: 3.2, marker: 'arrBlue' },
+            { d: PATHS.bToNetB, color: 'var(--green)', width: 3, marker: 'arrGreen' }
+          ],
+          packets: [
+            { d: PATHS.aDirectB, color: 'var(--accent)', label: 'QUIC mTLS', dur: 1200 },
+            { d: PATHS.aDirectB, color: 'var(--accent)', label: '0-RTT TCP', dur: 1200, offset: 0.5 },
+            { d: PATHS.bToNetB, color: 'var(--green)', label: 'HTTPS 🇩🇪', dur: 900, bounce: true }
+          ],
+          holes: { a: 'var(--green)', b: 'var(--green)' }
+        }
+      ]
+    },
+
+    failover: {
+      natA: { type: 'eim_cone', addr: ':41205' },
+      natB: { type: 'eim_cone', addr: ':53810' },
+      serverSub: 'Data Plane: FORBIDDEN (0B)',
+      nodeANet: 'Pool DE: B1 + B2',
+      nodeBTag: 'ТЕЛЕФОН B1 (PRIMARY)',
+      nodeBTitle: '🇩🇪 Primary Exit',
+      nodeBNet: 'Active • HB 0.7s',
+      netBSub: 'выход через пул 🇩🇪',
+      showDual: false,
+      showB2: true,
+      steps: [
+        {
+          title: 'Активный пул: Primary B1 + Hot Standby B2',
+          proto: 'PRIMARY + STANDBY',
+          tagClass: 'tag-blue',
+          text: 'Трафик идёт через B1 (активный PING раз в 700 мс). Одновременно с B2 в той же стране уже пробит NAT и держится idle QUIC-сессия (1 PING / 6 с) — резерв готов за < 50 мс.',
+          links: [
+            { d: PATHS.aDirectB, color: 'var(--accent)', width: 3.2, marker: 'arrBlue' },
+            { d: PATHS.bToNetB, color: 'var(--green)', width: 2.8, marker: 'arrGreen' },
+            { d: PATHS.aToB2, color: 'var(--amber)', width: 2, dashed: true }
+          ],
+          packets: [
+            { d: PATHS.aDirectB, color: 'var(--accent)', label: 'TRAFFIC', dur: 1150 },
+            { d: PATHS.bToNetB, color: 'var(--green)', label: 'HTTPS', dur: 950, bounce: true },
+            { d: PATHS.aToB2, color: 'var(--amber)', label: 'IDLE 6s', dur: 2200, bounce: true }
+          ],
+          holes: { a: 'var(--green)', b: 'var(--green)' },
+          b1State: 'ok',
+          b2State: 'standby'
+        },
+        {
+          title: 'Сценарий А: плановый DRAIN / Soft Handover (0 обрывов!)',
+          proto: 'DRAIN / SOFT HANDOVER',
+          tagClass: 'tag-amber',
+          text: 'У B1 села батарея (<25%), выключили Exit или 1-й пропуск DPD (~1–1.5 с): новые потоки за <50 мс уходят на проверенный B2 (MODE_SWITCH=ACTIVE), а открытые TCP спокойно доживают на B1 — 0 потерянных запросов.',
+          links: [
+            { d: PATHS.aDirectB, color: 'var(--amber)', width: 2.2, dashed: true },
+            { d: PATHS.aToB2, color: 'var(--accent)', width: 3.2, marker: 'arrBlue' },
+            { d: PATHS.b2ToNetB, color: 'var(--green)', width: 3, marker: 'arrGreen' }
+          ],
+          packets: [
+            { d: PATHS.aDirectB, color: 'var(--amber)', label: 'DRAIN', dur: 1500, reverse: true },
+            { d: PATHS.aToB2, color: 'var(--accent)', label: 'NEW FLOWS', dur: 1150 },
+            { d: PATHS.b2ToNetB, color: 'var(--green)', label: 'IP 🇩🇪 B2', dur: 900, bounce: true }
+          ],
+          holes: { a: 'var(--green)', b: 'var(--amber)' },
+          b1State: 'drain',
+          b2State: 'active'
+        },
+        {
+          title: 'Сценарий Б: внезапный краш B1 (Phase-2 Hard DPD)',
+          proto: 'DPD 3x / Probe 1.5s',
+          tagClass: 'tag-rose',
+          text: 'Если B1 умер мгновенно (пропала сота / kill -9): 3 пропущенных PING (~3.1–3.8 с) или верифицированный PEER_OFFLINE фиксируют смерть. tun0 НЕ падает (Fail-Closed: утечки IP нет).',
+          links: [
+            { d: PATHS.natAToMid, color: 'var(--rose)', dashed: true, marker: 'arrRose' },
+            { d: PATHS.aToB2, color: 'var(--amber)', width: 2.5 }
+          ],
+          packets: [
+            { d: PATHS.natAToMid, color: 'var(--rose)', label: 'PING ✕3', dur: 1100 },
+            { d: PATHS.aToB2, color: 'var(--amber)', label: 'PROMOTE!', dur: 900 }
+          ],
+          holes: { a: 'var(--green)', b: 'var(--rose)' },
+          b1State: 'dead',
+          b2State: 'standby'
+        },
+        {
+          title: 'Мгновенный swap на B2 + TCP RST + DNS Replay',
+          proto: 'SWAP <50ms • RST • H3',
+          tagClass: 'tag-green',
+          text: 'B2 становится PRIMARY за <50 мс. netstack шлёт локальный TCP RST зависшим сокетам B1 (браузер тут же переоткрывает их на B2 без 60с фриза!), UDP/HTTP3 мигрируют, а неотвеченные DNS повторяются на B2.',
+          links: [
+            { d: PATHS.aToB2, color: 'var(--accent)', width: 3.4, marker: 'arrBlue' },
+            { d: PATHS.b2ToNetB, color: 'var(--green)', width: 3.2, marker: 'arrGreen' }
+          ],
+          packets: [
+            { d: PATHS.aToB2, color: 'var(--accent)', label: 'QUIC B2', dur: 1100 },
+            { d: PATHS.aToB2, color: 'var(--green)', label: 'DNS REPLAY', dur: 1100, offset: 0.5 },
+            { d: PATHS.b2ToNetB, color: 'var(--green)', label: 'HTTPS OK', dur: 850, bounce: true }
+          ],
+          holes: { a: 'var(--green)', b: 'var(--rose)' },
+          b1State: 'dead',
+          b2State: 'active'
+        }
+      ]
+    },
+
+    dual: {
+      natA: { type: 'eim_cone', addr: ':41205' },
+      natB: { type: 'eim_cone', addr: ':53810' },
+      serverSub: '2 прямые P2P сессии',
+      nodeANet: 'Dual: tun + disallowed',
+      nodeBTag: 'ТЕЛЕФОН B1 (DUAL)',
+      nodeBTitle: '🇩🇪 Exit + Клиент',
+      nodeBNet: 'disallowedApp OK',
+      netBSub: 'выход через ISP Бро B1',
+      showDual: true,
+      showB2: false,
+      steps: [
+        {
+          title: 'Контур 1: твой телефон A ходит через 🇩🇪 B1',
+          proto: 'VpnService → QUIC',
+          tagClass: 'tag-blue',
+          text: 'На Телефоне A поднят TelepatVpnService (tun0). Приложения (UID ≠ Telepat) идут через netstack и прямой QUIC mTLS на Телефон B1 в Германии.',
+          links: [
+            { d: PATHS.aDirectB, color: 'var(--accent)', width: 3, marker: 'arrBlue' },
+            { d: PATHS.bToNetB, color: 'var(--green)', width: 2.8, marker: 'arrGreen' }
+          ],
+          packets: [
+            { d: PATHS.aDirectB, color: 'var(--accent)', label: 'A → DE', dur: 1250 },
+            { d: PATHS.bToNetB, color: 'var(--green)', label: 'IP 🇩🇪', dur: 900, bounce: true }
+          ],
+          holes: { a: 'var(--green)', b: 'var(--green)' }
+        },
+        {
+          title: 'Контур 2: друг C (или сам B1!) выходит через A',
+          proto: 'Inbound mTLS → Exit',
+          tagClass: 'tag-amber',
+          text: 'Одновременно Телефон C из Бразилии (или даже сам B1 — взаимный A ↔ B!) подключается к твоему Exit-сервису, чтобы открыть локальные ресурсы в твоей стране (🇷🇺).',
+          links: [
+            { d: PATHS.aDirectB, color: 'var(--accent)', width: 2.2, opacity: 0.4 },
+            { d: PATHS.bToNetB, color: 'var(--green)', width: 2.2, opacity: 0.4 },
+            { d: PATHS.cToA, color: 'var(--amber)', width: 3, marker: 'arrAmber' }
+          ],
+          packets: [
+            { d: PATHS.cToA, color: 'var(--amber)', label: 'C → A mTLS', dur: 1100 }
+          ],
+          holes: { a: 'var(--green)', b: 'var(--green)' }
+        },
+        {
+          title: 'Оба контура работают параллельно без петли',
+          proto: 'INV-5 • disallowedApp',
+          tagClass: 'tag-green',
+          text: 'addDisallowedApplication(packageName) выводит все сокеты Telepat мимо tun0. Запросы друга проходят Anti-SSRF и выходят в твой локальный ISP (🇷🇺), а твои приложения сидят в 🇩🇪.',
+          links: [
+            { d: PATHS.aDirectB, color: 'var(--accent)', width: 3, marker: 'arrBlue' },
+            { d: PATHS.bToNetB, color: 'var(--green)', width: 2.8, marker: 'arrGreen' },
+            { d: PATHS.cToA, color: 'var(--amber)', width: 3, marker: 'arrAmber' },
+            { d: PATHS.aToNetA, color: 'var(--green)', width: 3, marker: 'arrGreen' }
+          ],
+          packets: [
+            { d: PATHS.aDirectB, color: 'var(--accent)', label: 'A → DE', dur: 1300 },
+            { d: PATHS.bToNetB, color: 'var(--green)', label: 'IP 🇩🇪', dur: 950 },
+            { d: PATHS.cToA, color: 'var(--amber)', label: 'C → A', dur: 1100 },
+            { d: PATHS.aToNetA, color: 'var(--green)', label: 'IP 🇷🇺', dur: 1100 }
+          ],
+          holes: { a: 'var(--green)', b: 'var(--green)' }
+        }
+      ]
+    },
+
+    natroam: {
+      natA: { type: 'edm_rand', addr: 'Symmetric!' },
+      natB: { type: 'edm_rand', addr: 'Symmetric!' },
+      serverSub: 'Data Plane: FORBIDDEN (0B)',
+      nodeANet: 'LTE CGNAT • edm_rand',
+      nodeBTag: 'ТЕЛЕФОН B1 (SYMMETRIC)',
+      nodeBTitle: '🇩🇪 Несовместим',
+      nodeBNet: 'edm_rand (-15)',
+      netBSub: 'выход через 🇩🇪 B2',
+      showDual: false,
+      showB2: true,
+      steps: [
+        {
+          title: 'Zero-Relay приоритет вместо edm_rand ↔ edm_rand',
+          proto: 'NAT Scoring • INV-1',
+          tagClass: 'tag-rose',
+          text: 'Dual-Port STUN заранее показал edm_rand у A и B1. Вместо серверного релея (запрещён INV-1) Pool Manager штрафует B1 (-15) и выбирает в стране B2 (IPv6 / Cone NAT, +15 / +10)!',
+          links: [
+            { d: PATHS.natAToMid, color: 'var(--rose)', dashed: true, marker: 'arrRose' },
+            { d: PATHS.aToB2, color: 'var(--accent)', width: 3.2, marker: 'arrBlue' },
+            { d: PATHS.b2ToNetB, color: 'var(--green)', width: 3, marker: 'arrGreen' }
+          ],
+          packets: [
+            { d: PATHS.natAToMid, color: 'var(--rose)', label: 'SKIP B1', dur: 1400 },
+            { d: PATHS.aToB2, color: 'var(--accent)', label: 'DIRECT B2', dur: 1150 },
+            { d: PATHS.b2ToNetB, color: 'var(--green)', label: 'IP 🇩🇪', dur: 900, bounce: true }
+          ],
+          holes: { a: 'var(--amber)', b: 'var(--rose)' },
+          b1State: 'dead',
+          b2State: 'active'
+        },
+        {
+          title: 'Смена сети на клиенте (Wi-Fi → LTE)',
+          proto: 'QUIC PATH_CHALLENGE',
+          tagClass: 'tag-purple',
+          text: 'Телефон A вышел из дома: внешний IP сменился. Клиент выполняет udpmux.Rebind() и шлёт probe на B2 для 0-RTT QUIC Connection Migration (или мгновенно переключается на мигрировавший Standby).',
+          links: [
+            { d: PATHS.aToB2, color: 'var(--purple)', width: 2.8, marker: 'arrPurple' },
+            { d: PATHS.b2ToNetB, color: 'var(--green)', width: 2.4, opacity: 0.5 }
+          ],
+          packets: [
+            { d: PATHS.aToB2, color: 'var(--purple)', label: 'MIGRATE', dur: 1050, bounce: true }
+          ],
+          holes: { a: 'var(--purple)', b: 'var(--rose)' },
+          b1State: 'dead',
+          b2State: 'active'
+        },
+        {
+          title: 'Сессия продолжается без обрыва стримов',
+          proto: 'QUIC Active • Direct',
+          tagClass: 'tag-green',
+          text: 'После валидации пути трафик продолжает идти напрямую на B2. А если в стране вообще не останется достижимых пиров — сработает Fail-Closed Kill Switch (реальный IP не утечёт).',
+          links: [
+            { d: PATHS.aToB2, color: 'var(--accent)', width: 3.2, marker: 'arrBlue' },
+            { d: PATHS.b2ToNetB, color: 'var(--green)', width: 3, marker: 'arrGreen' }
+          ],
+          packets: [
+            { d: PATHS.aToB2, color: 'var(--accent)', label: 'QUIC OK', dur: 1150 },
+            { d: PATHS.b2ToNetB, color: 'var(--green)', label: 'HTTPS OK', dur: 900, bounce: true }
+          ],
+          holes: { a: 'var(--green)', b: 'var(--rose)' },
+          b1State: 'dead',
+          b2State: 'active'
+        }
+      ]
+    }
+  };
+
+  let curScenarioKey = 'p2p';
+  let curStepIdx = 0;
+  let playing = true;
+  let autoTimer = null;
+  let activePackets = [];
+
+  const dynLinks = document.getElementById('dynamicLinks');
+  const pktLayer = document.getElementById('packetLayer');
+  const stepListEl = document.getElementById('stepList');
+  const stepCounterEl = document.getElementById('stepCounter');
+  const stepProtoTagEl = document.getElementById('stepProtoTag');
+  const stepTitleEl = document.getElementById('stepTitle');
+  const stepTextEl = document.getElementById('stepText');
+  const playPauseBtn = document.getElementById('playPauseBtn');
+
+  function elSvg(tag, attrs) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      node.setAttribute(k, v);
+    }
+    return node;
+  }
+
+  function renderScenario() {
+    const sc = SCENARIOS[curScenarioKey];
+    const step = sc.steps[curStepIdx];
+
+    document.getElementById('natAType').textContent = sc.natA.type;
+    document.getElementById('natAAddr').textContent = sc.natA.addr;
+    document.getElementById('natBType').textContent = sc.natB.type;
+    document.getElementById('natBAddr').textContent = sc.natB.addr;
+    document.getElementById('serverSubLabel').textContent = sc.serverSub;
+    document.getElementById('nodeANet').textContent = sc.nodeANet;
+    document.getElementById('nodeBTag').textContent = sc.nodeBTag;
+    document.getElementById('nodeBTitle').textContent = sc.nodeBTitle;
+    document.getElementById('nodeBNet').textContent = sc.nodeBNet;
+    document.getElementById('netBSub').textContent = sc.netBSub;
+
+    document.getElementById('nodeC').setAttribute('opacity', sc.showDual ? '1' : '0');
+    document.getElementById('nodeNetA').setAttribute('opacity', sc.showDual ? '1' : '0');
+    document.getElementById('nodeB2').setAttribute('opacity', sc.showB2 ? '1' : '0');
+
+    // Visual state for B1 & B2 in failover / natroam
+    const b1Rect = document.getElementById('nodeBRect');
+    const b1Node = document.getElementById('nodeB');
+    const b2Rect = document.getElementById('nodeB2Rect');
+    const b2Tag = document.getElementById('nodeB2Tag');
+    const b2Title = document.getElementById('nodeB2Title');
+
+    if (step.b1State === 'dead') {
+      b1Rect.setAttribute('stroke', 'var(--rose)');
+      b1Node.setAttribute('opacity', '0.52');
+    } else if (step.b1State === 'drain') {
+      b1Rect.setAttribute('stroke', 'var(--amber)');
+      b1Node.setAttribute('opacity', '0.85');
+    } else {
+      b1Rect.setAttribute('stroke', 'var(--green)');
+      b1Node.setAttribute('opacity', '1');
+    }
+
+    if (sc.showB2) {
+      if (step.b2State === 'active') {
+        b2Rect.setAttribute('stroke', 'var(--green)');
+        b2Tag.setAttribute('fill', 'var(--green)');
+        b2Tag.textContent = 'ТЕЛЕФОН B2 (NEW PRIMARY)';
+        b2Title.textContent = '🇩🇪 Active Exit';
+      } else {
+        b2Rect.setAttribute('stroke', 'var(--amber)');
+        b2Tag.setAttribute('fill', 'var(--amber)');
+        b2Tag.textContent = 'ТЕЛЕФОН B2 (STANDBY)';
+        b2Title.textContent = '🇩🇪 Hot Standby';
+      }
+    }
+
+    const holes = step.holes || { a: 'var(--border-strong)', b: 'var(--border-strong)' };
+    document.getElementById('natAHole').setAttribute('fill', holes.a);
+    document.getElementById('natBHole').setAttribute('fill', holes.b);
+
+    stepCounterEl.textContent = `Шаг ${curStepIdx + 1} из ${sc.steps.length}`;
+    stepProtoTagEl.textContent = step.proto;
+    stepProtoTagEl.className = 'tag ' + step.tagClass;
+    stepTitleEl.textContent = step.title;
+    stepTextEl.textContent = step.text;
+
+    stepListEl.innerHTML = '';
+    sc.steps.forEach((s, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'step-item' + (idx === curStepIdx ? ' active' : idx < curStepIdx ? ' done' : '');
+      btn.innerHTML = `
+        <span class="step-num">${idx < curStepIdx ? '✓' : idx + 1}</span>
+        <span>
+          <span class="step-item-title">${s.title}</span>
+          <span class="step-item-proto">${s.proto}</span>
+        </span>
+      `;
+      btn.addEventListener('click', () => {
+        curStepIdx = idx;
+        stopAuto();
+        renderScenario();
+      });
+      stepListEl.appendChild(btn);
+    });
+
+    dynLinks.innerHTML = '';
+    (step.links || []).forEach(l => {
+      const attrs = {
+        d: l.d,
+        fill: 'none',
+        stroke: l.color,
+        'stroke-width': l.width || 2.2,
+        'stroke-linecap': 'round',
+        opacity: l.opacity ?? 0.9
+      };
+      if (l.dashed) attrs['stroke-dasharray'] = '6 5';
+      if (l.marker) attrs['marker-end'] = `url(#${l.marker})`;
+      dynLinks.appendChild(elSvg('path', attrs));
+    });
+
+    pktLayer.innerHTML = '';
+    activePackets = [];
+    const now = performance.now();
+
+    (step.packets || []).forEach(p => {
+      const pathEl = elSvg('path', { d: p.d, fill: 'none', stroke: 'none' });
+      pktLayer.appendChild(pathEl);
+      const totalLen = pathEl.getTotalLength();
+
+      const g = elSvg('g', {});
+      const pillW = Math.max(50, p.label.length * 6.8 + 14);
+      const rect = elSvg('rect', {
+        x: -pillW / 2, y: -11, width: pillW, height: 22, rx: 11,
+        fill: 'var(--bg-card)', stroke: p.color, 'stroke-width': 1.8
+      });
+      const txt = elSvg('text', {
+        x: 0, y: 3.5, 'text-anchor': 'middle',
+        fill: p.color, 'font-size': 9.8, 'font-weight': 700,
+        'font-family': 'var(--font-mono)'
+      });
+      txt.textContent = p.label;
+      g.appendChild(rect);
+      g.appendChild(txt);
+      pktLayer.appendChild(g);
+
+      activePackets.push({
+        pathEl,
+        totalLen,
+        g,
+        dur: p.dur || 1400,
+        reverse: !!p.reverse,
+        bounce: !!p.bounce,
+        offset: p.offset || 0,
+        start: now
+      });
+    });
+  }
+
+  function animatePackets(ts) {
+    for (const pkt of activePackets) {
+      let progress = (((ts - pkt.start) / pkt.dur) + pkt.offset) % 1;
+      if (pkt.bounce) {
+        progress = progress < 0.5 ? progress * 2 : (1 - progress) * 2;
+      } else if (pkt.reverse) {
+        progress = 1 - progress;
+      }
+      const pt = pkt.pathEl.getPointAtLength(progress * pkt.totalLen);
+      pkt.g.setAttribute('transform', `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`);
+    }
+    requestAnimationFrame(animatePackets);
+  }
+
+  function startAuto() {
+    playing = true;
+    playPauseBtn.textContent = '⏸ Пауза';
+    clearInterval(autoTimer);
+    autoTimer = setInterval(() => {
+      const sc = SCENARIOS[curScenarioKey];
+      curStepIdx = (curStepIdx + 1) % sc.steps.length;
+      renderScenario();
+    }, 4400);
+  }
+
+  function stopAuto() {
+    playing = false;
+    playPauseBtn.textContent = '▶ Запуск';
+    clearInterval(autoTimer);
+  }
+
+  playPauseBtn.addEventListener('click', () => {
+    if (playing) stopAuto(); else startAuto();
+  });
+
+  document.getElementById('prevStepBtn').addEventListener('click', () => {
+    const sc = SCENARIOS[curScenarioKey];
+    curStepIdx = (curStepIdx - 1 + sc.steps.length) % sc.steps.length;
+    stopAuto();
+    renderScenario();
+  });
+
+  document.getElementById('nextStepBtn').addEventListener('click', () => {
+    const sc = SCENARIOS[curScenarioKey];
+    curStepIdx = (curStepIdx + 1) % sc.steps.length;
+    stopAuto();
+    renderScenario();
+  });
+
+  document.querySelectorAll('#scenarioTabs .tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#scenarioTabs .tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      curScenarioKey = btn.dataset.scenario;
+      curStepIdx = 0;
+      renderScenario();
+      if (playing) startAuto();
+    });
+  });
+
+  // === Android Dual-Mode Switcher ===
+  const ANDROID_MODES = {
+    both: {
+      summary: 'Запущены <code class="inline">TelepatVpnService</code> + <code class="inline">TelepatSeedService</code>. Пакет исключён из <code class="inline">tun0</code>.',
+      badge: 'VpnService: АКТИВЕН',
+      badgeClass: 'tag tag-blue',
+      outActive: true,
+      exitActive: true,
+      callout: '<strong>Взаимный выход A ↔ B без петли:</strong> <code class="inline">addDisallowedApplication(packageName)</code> на уровне Linux UID-правил выводит все сокеты Telepat (включая нативный Go-код) мимо <code class="inline">tun0</code>. Поэтому ты можешь сидеть в интернете через друга B (🇩🇪), пока друг B (или C) одновременно выходит в интернет через твоего локального оператора (🇷🇺).'
+    },
+    exit: {
+      summary: 'Работает только <code class="inline">TelepatSeedService</code>. Системный слот VPN свободен, иконки ключа нет.',
+      badge: 'VpnService: ВЫКЛ',
+      badgeClass: 'tag tag-green',
+      outActive: false,
+      exitActive: true,
+      callout: '<strong>Фоновая раздача:</strong> твой собственный трафик идёт напрямую как обычно. <code class="inline">PARTIAL_WAKE_LOCK</code> (+ <code class="inline">WifiLock</code>) удерживаются на время активной раздачи и отпускаются на паузе/остановке; поверх стороннего VPN (<code class="inline">TRANSPORT_VPN</code>) раздача обновляет страну и STUN автоматически, либо ставит паузу <code class="inline">DRAIN_FOREIGN_VPN</code>, если включена соответствующая опция.'
+    },
+    client: {
+      summary: 'Запущен <code class="inline">TelepatVpnService</code>, раздача своей страны выключена (<code class="inline">exit_ready=false</code>).',
+      badge: 'VpnService: АКТИВЕН',
+      badgeClass: 'tag tag-blue',
+      outActive: true,
+      exitActive: false,
+      callout: '<strong>Только клиент:</strong> удобно на лимитированном LTE или при заряде &lt; 25%. Весь трафик устройства идёт через пул <code class="inline">Primary + Hot Standby</code> с fail-closed kill switch, входящие <code class="inline">DIAL_OFFER</code> отклоняются.'
+    }
+  };
+
+  document.querySelectorAll('#androidModeTabs .tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#androidModeTabs .tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const m = ANDROID_MODES[btn.dataset.mode];
+      document.getElementById('androidModeSummary').innerHTML = m.summary;
+      const badge = document.getElementById('vpnSlotBadge');
+      badge.textContent = m.badge;
+      badge.className = m.badgeClass;
+      document.getElementById('circuitOut').classList.toggle('dim', !m.outActive);
+      document.getElementById('circuitExit').classList.toggle('dim', !m.exitActive);
+      document.getElementById('androidCallout').innerHTML = m.callout;
+    });
+  });
+
+  // === Protocol Tabs ===
+  document.querySelectorAll('#protoTabs .tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#protoTabs .tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.proto-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('proto-' + btn.dataset.proto).classList.add('active');
+    });
+  });
+
+  // Init
+  renderScenario();
+  requestAnimationFrame(animatePackets);
+  startAuto();
+})();
+</script>
+</body>
+</html>

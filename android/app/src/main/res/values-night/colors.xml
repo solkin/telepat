@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="md_theme_primary">#9ECAFF</color>
+    <color name="md_theme_onPrimary">#003258</color>
+    <color name="md_theme_primaryContainer">#00497D</color>
+    <color name="md_theme_onPrimaryContainer">#D1E4FF</color>
+
+    <color name="md_theme_secondary">#B7C9D9</color>
+    <color name="md_theme_onSecondary">#21323F</color>
+    <color name="md_theme_secondaryContainer">#384956</color>
+    <color name="md_theme_onSecondaryContainer">#D3E5F5</color>
+
+    <color name="md_theme_tertiary">#6CDBAC</color>
+    <color name="md_theme_onTertiary">#003826</color>
+    <color name="md_theme_tertiaryContainer">#005138</color>
+    <color name="md_theme_onTertiaryContainer">#89F8C7</color>
+
+    <color name="md_theme_error">#FFB4AB</color>
+    <color name="md_theme_onError">#690005</color>
+    <color name="md_theme_errorContainer">#93000A</color>
+    <color name="md_theme_onErrorContainer">#FFDAD6</color>
+
+    <color name="md_theme_background">#111318</color>
+    <color name="md_theme_onBackground">#E2E2E9</color>
+    <color name="md_theme_surface">#111318</color>
+    <color name="md_theme_onSurface">#E2E2E9</color>
+    <color name="md_theme_surfaceVariant">#43474E</color>
+    <color name="md_theme_onSurfaceVariant">#C3C7CF</color>
+    <color name="md_theme_surfaceContainerLowest">#0C0E13</color>
+    <color name="md_theme_surfaceContainerLow">#191C20</color>
+    <color name="md_theme_surfaceContainer">#1D2024</color>
+    <color name="md_theme_surfaceContainerHigh">#282A2F</color>
+    <color name="md_theme_surfaceContainerHighest">#32353A</color>
+    <color name="md_theme_outline">#8D9199</color>
+    <color name="md_theme_outlineVariant">#43474E</color>
+
+    <color name="quality_high">#4ADE80</color>
+    <color name="quality_medium">#FBBF24</color>
+    <color name="quality_low">#FB7185</color>
+    <color name="kudos_rose">#F472B6</color>
+    <color name="seed_pause_container">#3B2606</color>
+    <color name="seed_pause_on_container">#FDE68A</color>
+    <color name="seed_pause_on_container_sub">#FCD34D</color>
+    <color name="seed_pause_stroke">#D97706</color>
+    <color name="heatmap_l1">#14532D</color>
+    <color name="heatmap_l2">#15803D</color>
+    <color name="heatmap_l3">#22C55E</color>
+    <color name="heatmap_l4">#4ADE80</color>
+    <color name="ic_launcher_bg">#00497D</color>
+</resources>

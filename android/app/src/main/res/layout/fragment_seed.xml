@@ -112,25 +112,19 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAudienceAll"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/Widget.Telepat.Button.Segmented"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="@string/seed_audience_all"
-                    android:textSize="13sp" />
+                    android:text="@string/seed_audience_all" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAudienceFriends"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/Widget.Telepat.Button.Segmented"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="@string/seed_audience_friends"
-                    android:textSize="13sp" />
+                    android:text="@string/seed_audience_friends" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
 
             <!-- Amber Pause Banner with 1-tap direct fix -->
@@ -192,20 +186,18 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnSeedPauseAction"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        style="@style/Widget.Telepat.Button.Outlined"
                         android:layout_width="wrap_content"
-                        android:layout_height="38dp"
+                        android:layout_height="wrap_content"
                         android:layout_gravity="end"
                         android:layout_marginTop="10dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
                         android:minWidth="0dp"
-                        android:minHeight="0dp"
-                        android:paddingHorizontal="16dp"
+                        android:minHeight="40dp"
+                        android:paddingVertical="8dp"
                         android:text="@string/seed_pause_action_settings"
                         android:textColor="@color/seed_pause_on_container"
                         android:textSize="13sp"
-                        app:cornerRadius="19dp"
+                        app:cornerRadius="20dp"
                         app:strokeColor="@color/seed_pause_stroke" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -269,19 +261,17 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnSeedBatteryOpt"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Telepat.Button.Tonal"
                         android:layout_width="wrap_content"
-                        android:layout_height="38dp"
+                        android:layout_height="wrap_content"
                         android:layout_gravity="end"
                         android:layout_marginTop="10dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
                         android:minWidth="0dp"
-                        android:minHeight="0dp"
-                        android:paddingHorizontal="16dp"
+                        android:minHeight="40dp"
+                        android:paddingVertical="8dp"
                         android:text="@string/seed_battery_opt_action"
                         android:textSize="13sp"
-                        app:cornerRadius="19dp" />
+                        app:cornerRadius="20dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -320,33 +310,24 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
-                        android:orientation="horizontal">
+                        android:orientation="vertical">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSeedShareInvite"
-                            style="@style/Widget.Material3.Button"
-                            android:layout_width="0dp"
-                            android:layout_height="46dp"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
+                            style="@style/Widget.Telepat.Button"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
                             android:text="@string/seed_no_friends_share_invite"
-                            app:cornerRadius="23dp"
                             app:icon="@drawable/ic_share"
                             app:iconGravity="textStart" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSeedSwitchPublic"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="46dp"
-                            android:layout_marginStart="6dp"
-                            android:layout_weight="1"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="@string/seed_no_friends_switch_public"
-                            app:cornerRadius="23dp" />
+                            style="@style/Widget.Telepat.Button.Outlined"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="@string/seed_no_friends_switch_public" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -1022,10 +1003,11 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnTuneLimits"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.Telepat.Button.Tonal"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
+                            android:layout_height="wrap_content"
                             android:layout_marginTop="14dp"
+                            android:minHeight="44dp"
                             android:text="@string/seed_limits_edit_full"
                             app:cornerRadius="22dp" />
                     </LinearLayout>

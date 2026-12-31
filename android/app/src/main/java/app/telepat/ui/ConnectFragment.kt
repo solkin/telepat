@@ -22,6 +22,8 @@ import app.telepat.TelepatApplication
 import app.telepat.data.ClientConnectionState
 import app.telepat.data.CountryDirectory
 import app.telepat.data.CountryFilterOption
+import app.telepat.data.PeerActionKind
+import app.telepat.data.PeerConnectionPolicy
 import app.telepat.data.PeerListFilter
 import app.telepat.data.PeerNode
 import app.telepat.data.SeedState
@@ -163,22 +165,28 @@ class ConnectFragment : Fragment() {
         }
     }
 
-    private fun performConnectAction(btn: View) {
+    private fun performConnectAction(btn: View, targetPeer: PeerNode? = currentPeer) {
         val act = activity as? MainActivity ?: return
-        val state = engine.clientState.value
-        val target = engine.getSelectedOrBestPeer()
-        when {
-            state.status == VpnStatus.DISCONNECTED -> {
+        val action = PeerConnectionPolicy.resolveAction(targetPeer, engine.clientState.value)
+        when (action.kind) {
+            PeerActionKind.CONNECT -> {
                 Haptics.toggle(btn, true)
-                act.requestConnectVpn(target?.peerId)
+                act.requestConnectVpn(action.targetPeerId)
             }
-            target != null && target.peerId != state.activePeer?.peerId -> {
+            PeerActionKind.SWITCH -> {
+                val targetId = action.targetPeerId ?: return
                 Haptics.confirm(btn)
-                act.requestSwitchPeer(target.peerId)
+                act.requestSwitchPeer(targetId)
             }
-            else -> {
+            PeerActionKind.DISCONNECT,
+            PeerActionKind.CONNECTING,
+            PeerActionKind.FAILOVER -> {
                 Haptics.toggle(btn, false)
                 act.requestDisconnectVpn()
+            }
+            PeerActionKind.UNAVAILABLE -> {
+                Haptics.reject(btn)
+                act.showToast(getString(R.string.peer_offline_cannot_connect))
             }
         }
     }
@@ -268,15 +276,17 @@ class ConnectFragment : Fragment() {
     }
 
     private fun renderState(ui: ConnectUiState) {
-        val peers = ui.core.peers
+        val connectablePeers = ui.core.peers.filter { it.isConnectable }
         val selectedId = ui.core.selectedId
         val client = ui.core.client
         val seed = ui.core.seed
         val ownCountry = ui.core.ownCountry
 
-        val connectedId = if (client.status != VpnStatus.DISCONNECTED) client.activePeer?.peerId else null
+        val isSessionActive = client.status != VpnStatus.DISCONNECTED
+        val activePeer = if (isSessionActive) client.activePeer else null
+        val connectedId = activePeer?.peerId
         binding.worldMapView.setData(
-            peers = peers,
+            peers = connectablePeers,
             selectedPeerId = selectedId,
             connectedPeerId = connectedId,
             ownCountryCode = ownCountry,
@@ -285,23 +295,26 @@ class ConnectFragment : Fragment() {
 
         renderSharePill(seed, ownCountry)
 
-        val hasPeers = peers.isNotEmpty()
-        binding.cardConnectDock.visibility = if (hasPeers) View.VISIBLE else View.GONE
+        val hasPeers = connectablePeers.isNotEmpty()
+        val dockPeer = connectablePeers.firstOrNull { it.peerId == selectedId }
+            ?: connectablePeers.firstOrNull()
+            ?: activePeer
+        binding.cardConnectDock.visibility = if (dockPeer != null) View.VISIBLE else View.GONE
         binding.cardEmptyPeers.visibility = if (hasPeers) View.GONE else View.VISIBLE
         binding.peersFilterContainer.visibility = if (hasPeers) View.VISIBLE else View.GONE
 
         if (hasPeers) {
-            val countryOptions = PeerListFilter.buildCountryOptions(peers)
+            val countryOptions = PeerListFilter.buildCountryOptions(connectablePeers)
             val activeCountry = ui.countryFilter?.takeIf { code ->
                 countryOptions.any { it.countryCode == code }
             }
             if (activeCountry != ui.countryFilter) {
                 selectedCountry.value = activeCountry
             }
-            renderCountryChips(countryOptions, peers.size, activeCountry)
+            renderCountryChips(countryOptions, connectablePeers.size, activeCountry)
 
             val filteredPeers = PeerListFilter.filter(
-                peers = peers,
+                peers = connectablePeers,
                 selectedCountryCode = activeCountry,
                 query = ui.query,
                 rankTitleProvider = { getString(it.titleRes) },
@@ -314,13 +327,12 @@ class ConnectFragment : Fragment() {
             peerAdapter.submit(emptyList(), selectedId, connectedId)
             binding.recyclerPeers.visibility = View.GONE
             binding.cardFilterEmpty.visibility = View.GONE
-            currentPeer = null
-            return
         }
 
-        val peer = peers.firstOrNull { it.peerId == selectedId } ?: peers.firstOrNull() ?: return
-        currentPeer = peer
-        renderDock(peer, client)
+        currentPeer = dockPeer
+        if (dockPeer != null) {
+            renderDock(dockPeer, client)
+        }
     }
 
     private fun renderSharePill(seed: SeedState, ownCountry: String) {
@@ -349,8 +361,7 @@ class ConnectFragment : Fragment() {
     private fun renderDock(peer: PeerNode, client: ClientConnectionState) {
         val isConnected = client.status != VpnStatus.DISCONNECTED
         val isActivePeer = isConnected && peer.peerId == client.activePeer?.peerId
-        val isDifferentPeerSelected = isConnected && !isActivePeer
-        val showHint = !isConnected && (activity as? MainActivity)?.showFirstRunConnectHint == true
+        val showHint = !isConnected && peer.isConnectable && (activity as? MainActivity)?.showFirstRunConnectHint == true
 
         binding.txtDockFlag.text = peer.flagEmoji
         binding.txtDockName.text = peer.name
@@ -369,7 +380,7 @@ class ConnectFragment : Fragment() {
             showHint -> getString(R.string.connect_first_run_hint)
             else -> {
                 val signal = when {
-                    !peer.online || !peer.exitReady -> getString(R.string.peer_status_offline)
+                    !peer.isConnectable -> getString(R.string.peer_status_offline)
                     peer.qualityPct >= 80 -> getString(R.string.signal_excellent)
                     peer.qualityPct >= 50 -> getString(R.string.signal_good)
                     peer.qualityPct > 0 -> getString(R.string.signal_fair)
@@ -397,17 +408,20 @@ class ConnectFragment : Fragment() {
             MaterialColors.getColor(binding.cardConnectDock, dockBgAttr, 0xFFE6E8EE.toInt())
         )
 
+        val action = PeerConnectionPolicy.resolveAction(peer, client)
         val density = resources.displayMetrics.density
         binding.btnConnect.cornerRadius = ((if (isActivePeer) 16 else 25) * density).toInt()
-        binding.btnConnect.setText(
-            when {
-                isDifferentPeerSelected -> R.string.switch_peer_action
-                client.status == VpnStatus.DISCONNECTED -> R.string.connect_action
-                client.status == VpnStatus.CONNECTING -> R.string.status_connecting
-                client.status == VpnStatus.FAILOVER -> R.string.status_failover
-                else -> R.string.disconnect_action
-            }
-        )
+        binding.btnConnect.isEnabled = action.isEnabled
+        binding.btnConnect.setText(actionLabelRes(action.kind))
+    }
+
+    private fun actionLabelRes(kind: PeerActionKind): Int = when (kind) {
+        PeerActionKind.CONNECT -> R.string.connect_action
+        PeerActionKind.SWITCH -> R.string.switch_peer_action
+        PeerActionKind.DISCONNECT -> R.string.disconnect_action
+        PeerActionKind.CONNECTING -> R.string.status_connecting
+        PeerActionKind.FAILOVER -> R.string.status_failover
+        PeerActionKind.UNAVAILABLE -> R.string.peer_action_offline
     }
 
     private fun showPeerDetailsSheet(peer: PeerNode) {
@@ -418,7 +432,7 @@ class ConnectFragment : Fragment() {
         sb.txtSheetFlag.text = peer.flagEmoji
         sb.txtSheetName.text = peer.name
         val role = getString(if (peer.isPublic) R.string.peer_badge_public else R.string.peer_badge_friend)
-        val status = getString(if (peer.online && peer.exitReady) R.string.peer_status_online else R.string.peer_status_offline)
+        val status = getString(if (peer.isConnectable) R.string.peer_status_online else R.string.peer_status_offline)
         sb.txtSheetSub.text = "${peer.countryDisplayName} • $role • $status"
 
         sb.txtSheetQuality.text = getString(R.string.peer_quality_badge, peer.qualityPct)
@@ -444,20 +458,11 @@ class ConnectFragment : Fragment() {
         sb.txtSheetPing.text = if (peer.stats.medianRttMs > 0) "${peer.stats.medianRttMs} ms" else "—"
         sb.txtSheetTraffic.text = TrafficFormatter.formatBytes(peer.stats.totalBytesAll)
 
-        val client = engine.clientState.value
-        val isConnected = client.status != VpnStatus.DISCONNECTED
-        val isDifferent = isConnected && peer.peerId != client.activePeer?.peerId
-        sb.btnSheetConnect.setText(
-            when {
-                isDifferent -> R.string.switch_peer_action
-                client.status == VpnStatus.DISCONNECTED -> R.string.connect_action
-                client.status == VpnStatus.CONNECTING -> R.string.status_connecting
-                client.status == VpnStatus.FAILOVER -> R.string.status_failover
-                else -> R.string.disconnect_action
-            }
-        )
+        val action = PeerConnectionPolicy.resolveAction(peer, engine.clientState.value)
+        sb.btnSheetConnect.isEnabled = action.isEnabled
+        sb.btnSheetConnect.setText(actionLabelRes(action.kind))
         sb.btnSheetConnect.setOnClickListener { btn ->
-            performConnectAction(btn)
+            performConnectAction(btn, peer)
             dialog.dismiss()
         }
         sb.btnSheetThanks.setOnClickListener { btn ->
@@ -561,7 +566,7 @@ class ConnectFragment : Fragment() {
                 if (tagCode == null) {
                     binding.worldMapView.resetView()
                 } else {
-                    engine.peers.value.firstOrNull { it.countryCode == tagCode }?.let { match ->
+                    engine.peers.value.firstOrNull { it.isConnectable && it.countryCode == tagCode }?.let { match ->
                         binding.worldMapView.focusOnPeer(match, 2.2f)
                     }
                 }

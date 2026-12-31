@@ -331,3 +331,104 @@ func TestDisableImmediatelyWakesWaitForPrimary(t *testing.T) {
 		t.Fatal("DialTCP remained blocked after Disable()")
 	}
 }
+
+func TestSwitchPeerRejectsOfflineAndNonExitReadyFriends(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	ts := tpcrypto.NewTrustStore()
+	offlineFriend := addTrustedPeer(t, ts, "offline-friend")
+	notSharingFriend := addTrustedPeer(t, ts, "not-sharing-friend")
+	onlineFriend := addTrustedPeer(t, ts, "online-friend")
+
+	var dialAttempts atomic.Int32
+	m := New(ctx, Config{
+		TrustStore: ts,
+		Dial: func(
+			_ context.Context,
+			_ string,
+			_ bool,
+			_ func(uint16, byte),
+			_ func(string),
+			_ func(uint32, proxy.TargetAddr, []byte),
+		) (*proxy.PeerSession, error) {
+			dialAttempts.Add(1)
+			return nil, errors.New("should not dial offline peer")
+		},
+	})
+	defer m.Close()
+
+	// Friend is online on coordinator but NOT sharing (ExitReady=false).
+	m.UpdatePeerOnline(signal.PeerPresence{
+		PeerID:          notSharingFriend,
+		ObservedCountry: "DE",
+		ExitReady:       false,
+	})
+	m.UpdatePeerOnline(trustedPeer(onlineFriend, "NL", 10))
+
+	if m.IsPeerOnlineExit(offlineFriend) {
+		t.Fatal("offline friend must not be reported as online exit")
+	}
+	if m.IsPeerOnlineExit(notSharingFriend) {
+		t.Fatal("non-exitReady friend must not be reported as online exit")
+	}
+	if !m.IsPeerOnlineExit(onlineFriend) {
+		t.Fatal("online exitReady friend must be reported as online exit")
+	}
+
+	m.mu.Lock()
+	m.enabled = true
+	m.preferredPeerID = onlineFriend
+	m.preferredCountry = "NL"
+	m.mu.Unlock()
+
+	if m.SwitchPeer(offlineFriend, "DE") {
+		t.Fatal("SwitchPeer must reject offline friend")
+	}
+	if m.SwitchPeer(notSharingFriend, "DE") {
+		t.Fatal("SwitchPeer must reject friend with ExitReady=false")
+	}
+	if m.SwitchPeer("unknown-public-offline", "US") {
+		t.Fatal("SwitchPeer must reject offline public peer")
+	}
+
+	time.Sleep(60 * time.Millisecond)
+	if dialAttempts.Load() != 0 {
+		t.Fatalf("expected 0 dial attempts for offline peers, got %d", dialAttempts.Load())
+	}
+
+	m.mu.Lock()
+	gotPref := m.preferredPeerID
+	gotCountry := m.preferredCountry
+	m.mu.Unlock()
+	if gotPref != onlineFriend || gotCountry != "NL" {
+		t.Fatalf("rejected SwitchPeer mutated state: preferredPeerID=%q preferredCountry=%q", gotPref, gotCountry)
+	}
+}
+
+func TestOnCoordinatorDisconnectedClearsStalePresence(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	ts := tpcrypto.NewTrustStore()
+	friendID := addTrustedPeer(t, ts, "friend-1")
+
+	m := New(ctx, Config{TrustStore: ts})
+	defer m.Close()
+
+	m.UpdatePeerOnline(trustedPeer(friendID, "DE", 10))
+	m.UpdatePublicPeerOnline(pubPeer("pub-1", "NL", 5))
+
+	if !m.IsPeerOnlineExit(friendID) || !m.IsPeerOnlineExit("pub-1") {
+		t.Fatal("expected both peers online before coordinator disconnect")
+	}
+
+	m.OnCoordinatorDisconnected()
+
+	if m.IsPeerOnlineExit(friendID) || m.IsPeerOnlineExit("pub-1") {
+		t.Fatal("stale peers must not remain connectable after coordinator disconnect")
+	}
+	if m.HasOnlineExit(true) {
+		t.Fatal("HasOnlineExit must be false after coordinator disconnect")
+	}
+}

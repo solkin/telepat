@@ -11,7 +11,7 @@
     <!-- Statuses -->
     <string name="status_connected">Connected</string>
     <string name="status_connecting">Connecting…</string>
-    <string name="status_failover">Switching node…</string>
+    <string name="status_failover">Switching…</string>
     <string name="status_disconnected">Not connected</string>
     <string name="status_coord_online">Online</string>
     <string name="status_coord_offline">Network offline</string>
@@ -108,6 +108,9 @@
     <string name="session_standby_ready">Backup ready: %1$s</string>
     <string name="peer_status_online">Online</string>
     <string name="peer_status_offline">Offline</string>
+    <string name="peer_status_not_sharing">Online • not sharing</string>
+    <string name="peer_action_offline">Offline</string>
+    <string name="peer_offline_cannot_connect">This node is currently offline</string>
     <string name="peer_quality_badge">%1$d%%</string>
     <string name="peer_failover_toast">Switched to nearby node: %1$s %2$s</string>
     <string name="peers_search_hint">Search country or name…</string>
@@ -221,7 +224,8 @@
     <string name="friends_invite_title">Invite people you know</string>
     <string name="friends_invite_sub">Share a link with a friend — and you’ll be able to connect to each other anytime.</string>
     <string name="friends_btn_share">Share invite link</string>
-    <string name="friends_btn_paste">Paste friend’s link</string>
+    <string name="friends_btn_paste">Paste invite link</string>
+    <string name="friends_status_online_country">Online • %1$s</string>
     <string name="friends_clipboard_found">Found invite from %1$s</string>
     <string name="friends_clipboard_add">Add</string>
     <string name="friends_list_header">Your friends · %1$d</string>

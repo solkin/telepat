@@ -206,11 +206,12 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnFsConnect"
-                style="@style/Widget.Material3.Button"
+                style="@style/Widget.Telepat.Button"
                 android:layout_width="wrap_content"
-                android:layout_height="48dp"
-                android:text="@string/connect_action"
-                app:cornerRadius="24dp" />
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:minHeight="48dp"
+                android:text="@string/connect_action" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

@@ -127,6 +127,8 @@ data class PeerNode(
     val isPublic: Boolean = false,
     val isSample: Boolean = false,
 ) {
+    /** True only when the peer is online on the Coordinator AND actively accepting exit traffic. */
+    val isConnectable: Boolean get() = online && exitReady
     val qualityPct: Int get() = stats.qualityPct
     val thanksCount: Long get() = stats.thanksCount
     val seederRank: SeederRank get() = SeederRank.forStats(stats.totalBytesAll, stats.thanksCount).first

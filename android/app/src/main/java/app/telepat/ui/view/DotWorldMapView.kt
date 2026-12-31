@@ -522,7 +522,7 @@ class DotWorldMapView @JvmOverloads constructor(
             val isConnected = pin.peer.peerId == connectedPeerId
             val isSelected = pin.peer.peerId == selectedPeerId
             val pinColor = when {
-                !pin.peer.online -> colorDot
+                !pin.peer.isConnectable -> colorDot
                 pin.peer.qualityPct >= 80 -> colorHigh
                 pin.peer.qualityPct >= 50 -> colorMed
                 pin.peer.qualityPct > 0 -> colorLow
@@ -555,7 +555,7 @@ class DotWorldMapView @JvmOverloads constructor(
 
         // 3. Draw crisp floating pill label for the highlighted peer.
         highlighted?.let { pin ->
-            val label = if (pin.peer.online) {
+            val label = if (pin.peer.isConnectable) {
                 "${pin.peer.flagEmoji} ${pin.peer.name} • ${pin.peer.qualityPct}%"
             } else {
                 "${pin.peer.flagEmoji} ${pin.peer.name}"

@@ -523,9 +523,13 @@ func TestEndToEndP2PQuicFailoverAndDualMode(t *testing.T) {
 	if err := nodeStrict.StartCoordinator(wsURL, createInvite("Strict")); err != nil {
 		t.Fatal(err)
 	}
-	waitUntil(t, 5*time.Second, "strict exit online", func() bool { return nodeStrict.Snapshot().CoordConnected })
+	waitUntil(t, 5*time.Second, "strict exit online", func() bool {
+		return nodeStrict.Snapshot().CoordConnected && nodeA.Pool().IsPeerOnlineExit(idStrict.PeerID)
+	})
 
-	nodeA.SwitchPeer(idStrict.PeerID, "")
+	if !nodeA.SwitchPeer(idStrict.PeerID, "") {
+		t.Fatalf("expected SwitchPeer to online strict exit to be accepted")
+	}
 	waitUntil(t, 8*time.Second, "nodeA switched to strict Anti-SSRF exit", func() bool {
 		return nodeA.Snapshot().PrimaryPeerID == idStrict.PeerID
 	})

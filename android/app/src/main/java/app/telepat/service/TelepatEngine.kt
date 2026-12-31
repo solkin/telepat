@@ -3,6 +3,7 @@ package app.telepat.service
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import java.net.Inet4Address
 import app.telepat.core.mobile.CoreCallbacks
@@ -14,6 +15,7 @@ import app.telepat.data.AppSettingsSnapshot
 import app.telepat.data.ClientConnectionState
 import app.telepat.data.ConnectedClientInfo
 import app.telepat.data.CountryDirectory
+import app.telepat.data.PeerConnectionPolicy
 import app.telepat.data.PeerNode
 import app.telepat.data.PeerStats
 import app.telepat.data.SeedEnvironment
@@ -177,10 +179,17 @@ class TelepatEngine(
                 }
                 scope.launch { prefs.clearConsumedInvite() }
                 refreshNatFromSnapshot()
-            } else if (errMsg.isNotBlank() && !errMsg.contains("closing")) {
-                Log.w(TAG, "Coordinator disconnected: $errMsg")
-                if (errMsg.contains("rejected") || errMsg.contains("invite")) {
-                    _feedback.tryEmit(EngineFeedback.CoordinatorError("auth", errMsg))
+            } else {
+                // Clear stale presence caches so offline/unreachable peers cannot be dialed while
+                // disconnected from Coordinator (any active direct P2P QUIC session remains intact).
+                synchronized(remotePresence) { remotePresence.clear() }
+                synchronized(publicPresence) { publicPresence.clear() }
+                rebuildPeersList()
+                if (errMsg.isNotBlank() && !errMsg.contains("closing")) {
+                    Log.w(TAG, "Coordinator disconnected: $errMsg")
+                    if (errMsg.contains("rejected") || errMsg.contains("invite")) {
+                        _feedback.tryEmit(EngineFeedback.CoordinatorError("auth", errMsg))
+                    }
                 }
             }
         }
@@ -763,13 +772,18 @@ class TelepatEngine(
     // --- Client VPN control (called by TelepatVpnService) ---
 
     fun enableClientVpn(detachedTunFd: Int, targetPeerId: String?, countryHint: String?): Boolean {
-        val core = goCore ?: return false
-        manualTargetPeerId = targetPeerId?.takeIf { it.isNotBlank() }
+        val core = goCore
+        val target = resolveConnectablePeer(targetPeerId)
+        if (core == null || target == null) {
+            closeDetachedFdQuietly(detachedTunFd)
+            return false
+        }
+        manualTargetPeerId = target.peerId
         return runCatching {
             core.enableClientVpn(
                 detachedTunFd.toLong(),
-                targetPeerId.orEmpty(),
-                countryHint.orEmpty(),
+                target.peerId,
+                countryHint?.takeIf { it.isNotBlank() } ?: target.countryCode,
             )
             true
         }.onFailure {
@@ -777,15 +791,21 @@ class TelepatEngine(
         }.getOrDefault(false)
     }
 
-    fun switchClientPeer(targetPeerId: String, countryHint: String = "") {
-        manualTargetPeerId = targetPeerId
-        val target = _peers.value.firstOrNull { it.peerId == targetPeerId }
-        if (target != null) {
-            _clientState.update { it.copy(activePeer = target) }
-        }
-        scope.launch {
-            runCatching { goCore?.switchPeer(targetPeerId, countryHint) }
-        }
+    private fun closeDetachedFdQuietly(fd: Int) {
+        if (fd < 0) return
+        runCatching { ParcelFileDescriptor.adoptFd(fd).close() }
+    }
+
+    fun switchClientPeer(targetPeerId: String, countryHint: String = ""): Boolean {
+        val target = resolveConnectablePeer(targetPeerId) ?: return false
+        val core = goCore ?: return false
+        val accepted = runCatching {
+            core.switchPeer(target.peerId, countryHint.ifBlank { target.countryCode })
+        }.getOrDefault(false)
+        if (!accepted) return false
+        manualTargetPeerId = target.peerId
+        _clientState.update { it.copy(activePeer = target) }
+        return true
     }
 
     fun disableClientVpn() {
@@ -1056,17 +1076,19 @@ class TelepatEngine(
         scope.launch { prefs.setSelectedPeer(peerId) }
     }
 
-    fun getSelectedOrBestPeer(): PeerNode? {
-        val list = _peers.value
-        val sel = _selectedPeerId.value
-        return list.firstOrNull { it.peerId == sel }
-            ?: list.firstOrNull { it.online && it.exitReady }
-            ?: list.firstOrNull()
-    }
+    fun canConnectPeer(peerId: String?): Boolean =
+        !peerId.isNullOrBlank() && _peers.value.any { it.peerId == peerId && it.isConnectable }
+
+    fun resolveConnectablePeer(explicitPeerId: String? = null): PeerNode? =
+        PeerConnectionPolicy.resolveConnectableTarget(
+            peers = _peers.value,
+            explicitPeerId = explicitPeerId,
+            selectedPeerId = _selectedPeerId.value,
+        )
 
     fun sendThanksToActivePeer(): Boolean {
         val id = _identity.value ?: return false
-        val peer = _clientState.value.activePeer ?: getSelectedOrBestPeer() ?: return false
+        val peer = _clientState.value.activePeer ?: resolveConnectablePeer() ?: return false
         if (peer.peerId == id.peerId) return false
         val core = goCore ?: return false
 
@@ -1225,16 +1247,21 @@ class TelepatEngine(
                 _clientState.update { it.copy(activePeer = updated) }
             }
         }
-        if (_selectedPeerId.value == null || nodes.none { it.peerId == _selectedPeerId.value }) {
-            val activeInNodes = curActiveId?.takeIf { id -> nodes.any { it.peerId == id } }
+        val connectable = nodes.filter { it.isConnectable }
+        val curSelected = _selectedPeerId.value
+        val selectedStillConnectable = curSelected != null && connectable.any { it.peerId == curSelected }
+        val selectedIsActiveSession = curSelected != null &&
+            _clientState.value.status != VpnStatus.DISCONNECTED &&
+            curSelected == curActiveId
+        if (!selectedStillConnectable && !selectedIsActiveSession) {
+            val activeConnectable = curActiveId?.takeIf { id -> connectable.any { it.peerId == id } }
             val ownCountry = _observedCountry.value
             val bestForeign = if (ownCountry.isNotBlank() && ownCountry != "ZZ") {
-                nodes.firstOrNull { it.online && it.exitReady && !it.countryCode.equals(ownCountry, ignoreCase = true) }
+                connectable.firstOrNull { !it.countryCode.equals(ownCountry, ignoreCase = true) }
             } else null
-            _selectedPeerId.value = activeInNodes
+            _selectedPeerId.value = activeConnectable
                 ?: bestForeign?.peerId
-                ?: nodes.firstOrNull { it.online && it.exitReady }?.peerId
-                ?: nodes.firstOrNull()?.peerId
+                ?: connectable.firstOrNull()?.peerId
         }
     }
 

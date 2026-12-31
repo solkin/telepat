@@ -625,8 +625,17 @@ func (n *Node) EnableClientWithScope(targetPeerID, countryHint string, allowPubl
 	n.poolMgr.EnableWithScope(targetPeerID, countryHint, allowPublicIfAuto)
 }
 
-func (n *Node) SwitchPeer(targetPeerID, countryHint string) {
-	n.poolMgr.SwitchPeer(targetPeerID, countryHint)
+func (n *Node) SwitchPeer(targetPeerID, countryHint string) bool {
+	return n.poolMgr.SwitchPeer(targetPeerID, countryHint)
+}
+
+// CanConnectPeer reports whether targetPeerID (or any online exit if empty) is
+// currently online and exit-ready.
+func (n *Node) CanConnectPeer(targetPeerID string) bool {
+	if targetPeerID != "" {
+		return n.poolMgr.IsPeerOnlineExit(targetPeerID)
+	}
+	return n.poolMgr.HasOnlineExit(true)
 }
 
 func (n *Node) DisableClient() {
@@ -1010,6 +1019,10 @@ func (n *Node) onCoordDisconnected(err error) {
 		n.coordDownCh = nil
 	}
 	n.metaMu.Unlock()
+	n.pubMu.Lock()
+	clear(n.publicPeers)
+	n.pubMu.Unlock()
+	n.poolMgr.OnCoordinatorDisconnected()
 	if n.cfg.OnCoordinatorState != nil {
 		n.cfg.OnCoordinatorState(false, "", err)
 	}
@@ -1476,6 +1489,9 @@ func (n *Node) dialPeer(
 ) (*proxy.PeerSession, error) {
 	if peerID == n.id.PeerID {
 		return nil, errors.New("cannot dial self")
+	}
+	if !n.poolMgr.IsPeerOnlineExit(peerID) {
+		return nil, errors.New("peer is offline or not sharing")
 	}
 
 	var targetIK ed25519.PublicKey

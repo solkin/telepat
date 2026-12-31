@@ -139,15 +139,23 @@ func (m *Manager) EnableWithScope(targetPeerID, countryHint string, allowPublicI
 }
 
 // SwitchPeer seamlessly moves to a new user-selected Exit peer.
-func (m *Manager) SwitchPeer(targetPeerID, countryHint string) {
+// Returns false without dialing or modifying the active session if targetPeerID
+// is offline / not exit-ready (unless already active as Primary or Hot Standby).
+func (m *Manager) SwitchPeer(targetPeerID, countryHint string) bool {
 	m.mu.Lock()
+	if !m.enabled || targetPeerID == "" {
+		m.mu.Unlock()
+		return false
+	}
+	alreadyPrimary := m.primary != nil && m.primary.PeerID == targetPeerID && !m.primary.IsDraining() && !m.primary.IsClosed()
+	alreadyStandby := m.standby != nil && m.standby.PeerID == targetPeerID && !m.standby.IsDraining() && !m.standby.IsClosed()
+	if !alreadyPrimary && !alreadyStandby && !m.isPeerOnlineExitLocked(targetPeerID) {
+		m.mu.Unlock()
+		return false
+	}
 	m.preferredPeerID = targetPeerID
 	m.preferredCountry = m.resolveCountryLocked(targetPeerID, countryHint)
 	m.allowPublic = m.resolveAllowPublicLocked(targetPeerID, false)
-	if !m.enabled {
-		m.mu.Unlock()
-		return
-	}
 	// If switching back to Trusted-only scope, drop any Public hot standby (INV-6).
 	var dropStandby *proxy.PeerSession
 	if !m.allowPublic && m.standby != nil && !m.isTrustedExit(m.standby.PeerID) {
@@ -155,15 +163,15 @@ func (m *Manager) SwitchPeer(targetPeerID, countryHint string) {
 		m.standby = nil
 	}
 	// If already on targetPeerID, nothing to do.
-	if m.primary != nil && m.primary.PeerID == targetPeerID && !m.primary.IsDraining() {
+	if alreadyPrimary {
 		m.mu.Unlock()
 		if dropStandby != nil {
 			dropStandby.Close("trust scope narrowed")
 		}
-		return
+		return true
 	}
 	// If targetPeerID is already our Hot Standby, promote in < 50 ms!
-	if m.standby != nil && m.standby.PeerID == targetPeerID && !m.standby.IsDraining() && !m.standby.IsClosed() {
+	if alreadyStandby {
 		old := m.primary
 		m.stopReturnTimerLocked()
 		m.primary = m.standby
@@ -183,7 +191,7 @@ func (m *Manager) SwitchPeer(targetPeerID, countryHint string) {
 			go m.cfg.OnFailover(old.PeerID, targetPeerID, false)
 		}
 		m.reconcileAsync()
-		return
+		return true
 	}
 	m.mu.Unlock()
 	if dropStandby != nil {
@@ -192,6 +200,72 @@ func (m *Manager) SwitchPeer(targetPeerID, countryHint string) {
 
 	// Otherwise dial targetPeerID in background and swap seamlessly once ready.
 	go m.dialAndPromote(targetPeerID)
+	return true
+}
+
+// IsPeerOnlineExit reports whether peerID currently has live ExitReady presence
+// and is authorized to be used as an exit node.
+func (m *Manager) IsPeerOnlineExit(peerID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.isPeerOnlineExitLocked(peerID)
+}
+
+// HasOnlineExit reports whether at least one online ExitReady peer is available.
+func (m *Manager) HasOnlineExit(allowPublic bool) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for pid, p := range m.roster {
+		if m.isTrustedExit(pid) && p.ExitReady {
+			return true
+		}
+	}
+	if allowPublic {
+		for pid, p := range m.publicRoster {
+			if !p.ExitReady || !p.PublicExit {
+				continue
+			}
+			if m.cfg.TrustStore != nil {
+				if rec, exists := m.cfg.TrustStore.Get(pid); exists && rec.Revoked {
+					continue
+				}
+			}
+			return true
+		}
+	}
+	return false
+}
+
+// OnCoordinatorDisconnected clears cached presence rosters so stale offline peers
+// cannot be newly dialed while disconnected from the Coordinator, without disturbing
+// any already-established direct P2P QUIC sessions (RFC-0001 INV-2).
+func (m *Manager) OnCoordinatorDisconnected() {
+	m.mu.Lock()
+	clear(m.roster)
+	clear(m.publicRoster)
+	m.mu.Unlock()
+}
+
+func (m *Manager) isPeerOnlineExitLocked(peerID string) bool {
+	if peerID == "" {
+		return false
+	}
+	if m.cfg.TrustStore != nil {
+		if rec, exists := m.cfg.TrustStore.Get(peerID); exists {
+			if rec.Revoked || !rec.CanUseAsExit {
+				return false
+			}
+			if p, ok := m.roster[peerID]; ok && p.ExitReady {
+				return true
+			}
+			if p, ok := m.publicRoster[peerID]; ok && p.ExitReady && p.PublicExit {
+				return true
+			}
+			return false
+		}
+	}
+	p, ok := m.publicRoster[peerID]
+	return ok && p.ExitReady && p.PublicExit
 }
 
 func (m *Manager) isTrustedExit(peerID string) bool {
@@ -746,7 +820,7 @@ func (m *Manager) scheduleCooldownRetryLocked(exclude map[string]bool) {
 
 func (m *Manager) dialAndPromote(peerID string) {
 	m.mu.Lock()
-	if !m.enabled || m.dialing[peerID] {
+	if !m.enabled || m.dialing[peerID] || !m.isPeerOnlineExitLocked(peerID) {
 		m.mu.Unlock()
 		return
 	}

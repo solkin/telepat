@@ -163,18 +163,33 @@ class TelepatVpnService : VpnService() {
             }
             ACTION_SWITCH_PEER -> {
                 val newPeerId = intent.getStringExtra(EXTRA_PEER_ID)
-                targetPeerId = newPeerId
-                if (tunEstablished && !newPeerId.isNullOrBlank()) {
+                val target = engine.resolveConnectablePeer(newPeerId)
+                if (target == null) {
+                    Log.i(TAG, "Ignoring switch to offline/unavailable peer: $newPeerId")
+                    return if (tunEstablished) START_STICKY else START_NOT_STICKY
+                }
+                targetPeerId = target.peerId
+                if (tunEstablished) {
                     // RFC-0001 INV-4: Switch peer seamlessly WITHOUT tearing down tun0!
-                    val peer = engine.peers.value.firstOrNull { it.peerId == newPeerId }
-                    engine.switchClientPeer(newPeerId, peer?.countryCode.orEmpty())
+                    scope.launch {
+                        engine.switchClientPeer(target.peerId, target.countryCode)
+                    }
                 } else {
                     startVpn()
                 }
                 return START_STICKY
             }
             else -> {
-                intent?.getStringExtra(EXTRA_PEER_ID)?.let { targetPeerId = it }
+                val explicitId = intent?.getStringExtra(EXTRA_PEER_ID)
+                val target = engine.resolveConnectablePeer(explicitId)
+                if (target == null) {
+                    Log.i(TAG, "Refusing VPN start: target peer is offline ($explicitId)")
+                    if (!tunEstablished) {
+                        abortForegroundStartSafely()
+                    }
+                    return if (tunEstablished) START_STICKY else START_NOT_STICKY
+                }
+                targetPeerId = target.peerId
                 startVpn()
                 return START_STICKY
             }
@@ -194,8 +209,13 @@ class TelepatVpnService : VpnService() {
     }
 
     private fun startVpn() {
+        val peer = resolveTargetPeer()
+        if (peer == null) {
+            Log.i(TAG, "Aborting startVpn: no connectable peer available")
+            stopVpn()
+            return
+        }
         sessionRunner.start { id ->
-            val peer = resolveTargetPeer()
             engine.updateClientConnection {
                 it.copy(
                     status = VpnStatus.CONNECTING,
@@ -211,6 +231,23 @@ class TelepatVpnService : VpnService() {
         }
     }
 
+    private fun abortForegroundStartSafely() {
+        // Satisfy Android's startForegroundService() contract before stopping so
+        // rapid offline races never trigger ForegroundServiceDidNotStartInTimeException.
+        synchronized(notificationLock) {
+            val notif = getOrCreateBuilder().setContentText(getString(R.string.peer_offline_cannot_connect)).build()
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    startForeground(NOTIFICATION_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                } else {
+                    startForeground(NOTIFICATION_ID, notif)
+                }
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            }
+        }
+        stopSelf()
+    }
+
     private fun stopVpn() {
         sessionRunner.stop { invalidate ->
             synchronized(notificationLock) {
@@ -223,23 +260,27 @@ class TelepatVpnService : VpnService() {
         stopSelf()
     }
 
-    private fun resolveTargetPeer(): PeerNode? {
-        val explicit = targetPeerId
-        return if (!explicit.isNullOrBlank()) {
-            engine.peers.value.firstOrNull { it.peerId == explicit } ?: engine.getSelectedOrBestPeer()
-        } else {
-            engine.getSelectedOrBestPeer()
-        }
-    }
+    private fun resolveTargetPeer(): PeerNode? =
+        engine.resolveConnectablePeer(targetPeerId)
 
     private suspend fun runVpnSession(id: Long) {
         val peer = resolveTargetPeer()
+        if (peer == null) {
+            Log.i(TAG, "Stopping VPN session: target peer went offline before TUN attach")
+            stopVpn()
+            return
+        }
         engine.isOwnVpnTunOpen = true
         try {
             val pfd = establishTun()
             // Hand detached tunFd ownership directly to Go Core's gVisor netstack!
             val detachedFd = pfd.detachFd()
-            if (!engine.enableClientVpn(detachedFd, peer?.peerId, peer?.countryCode)) {
+            if (!engine.enableClientVpn(detachedFd, peer.peerId, peer.countryCode)) {
+                // If peer went offline right as TUN was established, stop cleanly instead of spinning fail-closed.
+                if (!engine.canConnectPeer(peer.peerId)) {
+                    stopVpn()
+                    return
+                }
                 throw IllegalStateException("Go Core failed to attach TUN fd")
             }
             tunEstablished = true

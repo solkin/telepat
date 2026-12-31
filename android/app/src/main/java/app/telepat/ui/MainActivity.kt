@@ -101,7 +101,9 @@ class MainActivity : AppCompatActivity() {
                 requestSetSeeding(true)
             }
             if (intent?.getBooleanExtra(EXTRA_AUTOSTART_VPN, false) == true) {
-                requestConnectVpn(app.engine.getSelectedOrBestPeer()?.peerId)
+                app.engine.resolveConnectablePeer()?.let { target ->
+                    requestConnectVpn(target.peerId)
+                }
             }
         }
     }
@@ -138,14 +140,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun requestConnectVpn(peerId: String?) {
+        val target = app.engine.resolveConnectablePeer(peerId)
+        if (target == null) {
+            Haptics.reject(binding.root)
+            showToast(getString(R.string.peer_offline_cannot_connect))
+            return
+        }
         showFirstRunConnectHint = false
         requestNotificationPermissionIfNeeded()
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent != null) {
-            pendingVpnPeerId = peerId
+            pendingVpnPeerId = target.peerId
             vpnPermissionLauncher.launch(prepareIntent)
         } else {
-            launchVpnService(peerId)
+            launchVpnService(target.peerId)
         }
     }
 
@@ -154,6 +162,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun requestSwitchPeer(peerId: String) {
+        if (!app.engine.canConnectPeer(peerId)) {
+            Haptics.reject(binding.root)
+            showToast(getString(R.string.peer_offline_cannot_connect))
+            return
+        }
         startService(
             Intent(this, TelepatVpnService::class.java)
                 .setAction(TelepatVpnService.ACTION_SWITCH_PEER)
@@ -199,11 +212,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchVpnService(peerId: String?) {
+        val target = app.engine.resolveConnectablePeer(peerId)
+        if (target == null) {
+            Haptics.reject(binding.root)
+            showToast(getString(R.string.peer_offline_cannot_connect))
+            return
+        }
         val intent = Intent(this, TelepatVpnService::class.java)
             .setAction(TelepatVpnService.ACTION_START)
-            .apply {
-                if (!peerId.isNullOrBlank()) putExtra(TelepatVpnService.EXTRA_PEER_ID, peerId)
-            }
+            .putExtra(TelepatVpnService.EXTRA_PEER_ID, target.peerId)
         startForegroundService(intent)
     }
 

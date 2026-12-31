@@ -163,25 +163,30 @@ class FriendsFragment : Fragment() {
         val inflater = LayoutInflater.from(requireContext())
 
         val sorted = trusted.sortedWith(
-            compareByDescending<TrustedPeer> { liveById[it.peerId]?.let { p -> p.online && p.exitReady } == true }
+            compareByDescending<TrustedPeer> { liveById[it.peerId]?.isConnectable == true }
+                .thenByDescending { liveById[it.peerId]?.online == true }
                 .thenBy { it.name.lowercase() }
         )
 
         for (friend in sorted) {
             val row = ItemFriendRowBinding.inflate(inflater, container, false)
             val live = liveById[friend.peerId]
+            val isConnectable = live?.isConnectable == true
             val isPendingPair = friend.peerId in settings.pendingPairTokens
 
-            row.txtFriendFlag.text = live?.flagEmoji ?: "👤"
+            row.txtFriendFlag.text = if (isConnectable) live.flagEmoji else "👤"
             row.txtFriendName.text = friend.name
 
             val statusText: String
             val statusColor: Int
             when {
-                live != null && live.online && live.exitReady -> {
-                    val country = live.countryDisplayName
-                    statusText = "${getString(R.string.peer_status_online)} • $country"
+                isConnectable -> {
+                    statusText = getString(R.string.friends_status_online_country, live.countryDisplayName)
                     statusColor = ContextCompat.getColor(requireContext(), R.color.quality_high)
+                }
+                live != null && live.online -> {
+                    statusText = getString(R.string.peer_status_not_sharing)
+                    statusColor = MaterialColors.getColor(row.txtFriendStatus, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF888888.toInt())
                 }
                 isPendingPair -> {
                     statusText = getString(R.string.friends_status_pending)
@@ -195,31 +200,44 @@ class FriendsFragment : Fragment() {
             row.txtFriendStatus.text = statusText
             row.txtFriendStatus.setTextColor(statusColor)
 
-            row.friendRowCard.setOnClickListener {
-                Haptics.select(it)
-                app.engine.selectPeer(friend.peerId)
-                (activity as? MainActivity)?.navigateToTab(R.id.nav_connect)
+            row.txtFriendName.alpha = if (isConnectable) 1f else 0.72f
+            row.friendRowCard.isClickable = isConnectable
+            row.friendRowCard.isFocusable = isConnectable
+            if (isConnectable) {
+                row.friendRowCard.setOnClickListener {
+                    Haptics.select(it)
+                    app.engine.selectPeer(friend.peerId)
+                    (activity as? MainActivity)?.navigateToTab(R.id.nav_connect)
+                }
+            } else {
+                row.friendRowCard.setOnClickListener(null)
             }
 
             row.btnFriendMore.setOnClickListener { anchor ->
                 Haptics.tick(anchor)
-                showFriendMenu(anchor, friend)
+                showFriendMenu(anchor, friend, isConnectable)
             }
 
             container.addView(row.root)
         }
     }
 
-    private fun showFriendMenu(anchor: View, friend: TrustedPeer) {
+    private fun showFriendMenu(anchor: View, friend: TrustedPeer, isConnectable: Boolean) {
         val popup = PopupMenu(requireContext(), anchor)
-        popup.menu.add(0, 1, 0, R.string.friends_action_connect)
+        if (isConnectable) {
+            popup.menu.add(0, 1, 0, R.string.friends_action_connect)
+        }
         popup.menu.add(0, 2, 1, R.string.friends_action_rename)
         popup.menu.add(0, 3, 2, R.string.friends_action_remove)
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> {
-                    app.engine.selectPeer(friend.peerId)
-                    (activity as? MainActivity)?.navigateToTab(R.id.nav_connect)
+                    if (app.engine.canConnectPeer(friend.peerId)) {
+                        app.engine.selectPeer(friend.peerId)
+                        (activity as? MainActivity)?.navigateToTab(R.id.nav_connect)
+                    } else {
+                        (activity as? MainActivity)?.showToast(getString(R.string.peer_offline_cannot_connect))
+                    }
                     true
                 }
                 2 -> {

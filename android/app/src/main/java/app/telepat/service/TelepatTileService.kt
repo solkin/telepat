@@ -72,7 +72,7 @@ class TelepatTileService : TileService() {
             return
         }
 
-        val target = engine.getSelectedOrBestPeer()
+        val target = engine.resolveConnectablePeer()
         if (target != null) {
             startForegroundService(
                 Intent(this, TelepatVpnService::class.java)

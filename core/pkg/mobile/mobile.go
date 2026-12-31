@@ -273,12 +273,22 @@ func (c *TelepatCore) SendFriendAccept(targetPeerID, token string) error {
 
 // EnableClientVpn attaches Android's VpnService ParcelFileDescriptor (detached fd) to gVisor netstack
 // and enables the Seamless Failover Client VPN tunnel toward targetPeerID / countryHint.
+// Refuses to start (and closes tunFd) if targetPeerID is offline / not exit-ready.
 func (c *TelepatCore) EnableClientVpn(tunFd int, targetPeerID, countryHint string) error {
 	c.mu.Lock()
 	n := c.n
 	c.mu.Unlock()
 	if n == nil {
+		if tunFd >= 0 {
+			_ = syscall.Close(tunFd)
+		}
 		return errors.New("core closed")
+	}
+	if !n.CanConnectPeer(targetPeerID) {
+		if tunFd >= 0 {
+			_ = syscall.Close(tunFd)
+		}
+		return errors.New("target peer is offline")
 	}
 	if tunFd >= 0 {
 		// MUST be non-blocking so Go registers tunFd with epoll netpoller;
@@ -298,13 +308,15 @@ func (c *TelepatCore) EnableClientVpn(tunFd int, targetPeerID, countryHint strin
 }
 
 // SwitchPeer switches the active VPN Exit peer seamlessly (reusing Hot Standby if matched).
-func (c *TelepatCore) SwitchPeer(targetPeerID, countryHint string) {
+// Returns false without dialing if targetPeerID is offline or not sharing.
+func (c *TelepatCore) SwitchPeer(targetPeerID, countryHint string) bool {
 	c.mu.Lock()
 	n := c.n
 	c.mu.Unlock()
-	if n != nil {
-		n.SwitchPeer(targetPeerID, countryHint)
+	if n == nil {
+		return false
 	}
+	return n.SwitchPeer(targetPeerID, countryHint)
 }
 
 // DisableClientVpn detaches TUN and closes all client QUIC sessions (Seeding remains unaffected!).

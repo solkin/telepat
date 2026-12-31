@@ -93,7 +93,7 @@ class PeerAdapter(
 
         b.txtRowMeta.text = when {
             isConnected -> "${peer.countryDisplayName} • ${ctx.getString(R.string.status_connected)}"
-            peer.online && peer.exitReady -> {
+            peer.isConnectable -> {
                 val ping = if (peer.stats.medianRttMs > 0) " • ${peer.stats.medianRttMs} ms" else ""
                 val likes = if (peer.thanksCount > 0) " • ♥ ${peer.thanksCount}" else ""
                 "${peer.countryDisplayName}$ping$likes"
@@ -101,7 +101,7 @@ class PeerAdapter(
             else -> "${peer.countryDisplayName} • ${ctx.getString(R.string.peer_status_offline)}"
         }
 
-        if (peer.online && peer.exitReady && peer.qualityPct > 0) {
+        if (peer.isConnectable && peer.qualityPct > 0) {
             b.txtRowQuality.visibility = View.VISIBLE
             b.txtRowQuality.text = ctx.getString(R.string.peer_quality_badge, peer.qualityPct)
             b.txtRowQuality.setTextColor(
@@ -116,11 +116,11 @@ class PeerAdapter(
             )
         } else {
             b.txtRowQuality.visibility = View.VISIBLE
-            b.txtRowQuality.setText(if (peer.online) R.string.peer_status_online else R.string.peer_status_offline)
+            b.txtRowQuality.setText(if (peer.isConnectable) R.string.peer_status_online else R.string.peer_status_offline)
             b.txtRowQuality.setTextColor(
                 ContextCompat.getColor(
                     ctx,
-                    if (peer.online) R.color.quality_high else R.color.md_theme_outline,
+                    if (peer.isConnectable) R.color.quality_high else R.color.md_theme_outline,
                 )
             )
         }

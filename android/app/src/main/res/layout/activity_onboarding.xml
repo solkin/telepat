@@ -88,9 +88,10 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnNext"
-            style="@style/Widget.Material3.Button"
+            style="@style/Widget.Telepat.Button"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
             android:text="@string/onb_next"
             android:textAppearance="?attr/textAppearanceTitleSmall"
             app:cornerRadius="28dp" />
@@ -99,8 +100,9 @@
             android:id="@+id/btnSecondary"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:minHeight="44dp"
             android:text="@string/onb_cta_skip_share"
             android:visibility="gone" />
     </LinearLayout>
